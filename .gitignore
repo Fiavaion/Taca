@@ -1,0 +1,13 @@
+# Personal and machine-local Claude files
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# Scratch output: packed mod ZIPs, copied logs, staging copies
+.scratch/
+*.zip
+
+# Lua tooling
+luacov.*.out
+/lua_modules/
+/.luarocks/
