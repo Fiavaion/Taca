@@ -20,7 +20,8 @@ FleetModel.ICONS = {
     "tag_star",
 }
 FleetModel.SHAPES = { "circle", "square", "triangle", "diamond", "star", "cross" }
-FleetModel.COLOURS = { "red", "blue", "green", "yellow", "orange", "purple" }
+-- The names are the keys of Theme.BADGE_COLOURS, which holds the contrast-checked values.
+FleetModel.COLOURS = { "orange", "blue", "green", "pink", "yellow", "purple" }
 FleetModel.NICK_FIRST = {
     "Big",
     "Little",

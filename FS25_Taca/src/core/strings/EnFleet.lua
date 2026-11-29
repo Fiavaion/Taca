@@ -43,7 +43,7 @@ Taca.Strings.add("en", {
     ["shape.diamond"] = { label = "Diamond", speak = "Diamond" },
     ["shape.star"] = { label = "Star", speak = "Star" },
     ["shape.cross"] = { label = "Cross", speak = "Cross" },
-    ["colour.red"] = { label = "Red", speak = "Red" },
+    ["colour.pink"] = { label = "Pink", speak = "Pink" },
     ["colour.blue"] = { label = "Blue", speak = "Blue" },
     ["colour.green"] = { label = "Green", speak = "Green" },
     ["colour.yellow"] = { label = "Yellow", speak = "Yellow" },

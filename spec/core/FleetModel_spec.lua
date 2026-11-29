@@ -32,7 +32,7 @@ describe("FleetModel", function()
                 Taca.FleetModel.SHAPES
             )
             assert.same(
-                { "red", "blue", "green", "yellow", "orange", "purple" },
+                { "orange", "blue", "green", "pink", "yellow", "purple" },
                 Taca.FleetModel.COLOURS
             )
         end)
@@ -165,8 +165,8 @@ describe("FleetModel", function()
 
         it("replaces the whole tag", function()
             fleet:setTag("v1", { icon = "tag_car", shape = "cross" })
-            fleet:setTag("v1", { colour = "red" })
-            assert.same({ colour = "red" }, fleet:tag("v1"))
+            fleet:setTag("v1", { colour = "pink" })
+            assert.same({ colour = "pink" }, fleet:tag("v1"))
         end)
 
         it("refuses values that are not in the pick-lists", function()

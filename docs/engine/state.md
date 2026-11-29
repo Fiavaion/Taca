@@ -280,7 +280,7 @@ Cross-cutting pitfalls found while reading:
 
 ### Where the game raises each stop reason
 - Signature: `vehicle:stopCurrentAIJob(AIMessage*.new())` call sites, and `AIJob` itself
-- Returns: cause to class map: no seed/fertiliser/spray in a tank gives OutOfFill; field boundary problems give NoFieldFound, FieldNotOwned, FieldNotReady; blocked path gives NotReachable; wages gave OutOfMoney; end of work gives FinishedJob
+- Returns: cause to class map: no seed/fertiliser/spray in a tank gives OutOfFill; field boundary problems give NoFieldFound, FieldNotOwned, FieldNotReady; blocked path gives NotReachable; balance below pending wage cost gives OutOfMoney; end of work gives FinishedJob
 - Status: PARTIAL
 - Evidence: OutOfFill: LUADOC/Specializations/Sprayer.md:1957, SowingMachine.md:1708, FertilizingSowingMachine.md:198 and :214, FertilizingCultivator.md:130, TreePlanter.md:1735; FieldNotOwned/NoFieldFound/FieldNotReady/Unknown: LUADOC/AI/AIDriveStrategyFieldCourse.md:95-98, :124, :376, :383; NotReachable: LUADOC/Specializations/AIDrivable.md:1061; FinishedJob: LUADOC/Specializations/AIFieldWorker.md:208 and LSI/ai/jobs/AIJob.lua:152; OutOfMoney: LSI/ai/jobs/AIJob.lua:178; CouldNotPrepare: LSI/ai/tasks/AITaskDriveTo.lua:98; StoppedByUser: LUADOC/Specializations/AIJobVehicle.md:353, :666-668
 - Notes: Raise sites for OutOfFuel, VehicleBroken, BlockedByObject, GraintankIsFull are not on disk. A combine warns at 0.8 x capacity and again when full (`ai_messageErrorTankIsNearlyFull`, `ai_messageErrorTankIsFull`, LUADOC/AI/AIDriveStrategyCombine.md:101-125): 0.8 is the game's own "nearly full" threshold. The `helperBuyFuel/Seeds/Fertilizer` flags in `missionInfo` (FH/EdgeCollectors.lua:620-624, mod-verified names) decide whether the helper buys supplies instead of stopping.
@@ -428,4 +428,71 @@ Cross-cutting pitfalls found while reading:
 - Status: VERIFIED
 - Evidence: LUADOC/Misc/BaleManager.md:146 and LUADOC/Events/PlaceableObjectStorageErrorEvent.md:118 (`g_currentMission:getFarmId()`); LUADOC/AI/AISystem.md:779 and AIDriveStrategyCombine.md:108 (`g_localPlayer.farmId`)
 - Notes: Re-read it every time (the player can change farm: `MessageType.PLAYER_FARM_CHANGED`, GS/MESSAGE-TYPES.md:42). On a dedicated server there is no local player.
+
+### FieldState fields (soil and crop snapshot)
+- Signature: `FieldState.new()` then fields `fruitTypeIndex`, `growthState`, `groundType`, `sprayLevel`, `limeLevel`, `plowLevel`, `rollerLevel`, `stubbleShredLevel`, `stoneLevel`, `weedState`
+- Returns: plain numbers. Defaults: `fruitTypeIndex = FruitType.UNKNOWN`, `groundType = FieldGroundType.NONE`, the rest 0
+- Status: VERIFIED
+- Evidence: LSI/field/FieldState.lua:17-37; reads on a cached state mod-verified at FH/Collectors.lua:548-600 (header says verified in game, "spray, lime, plough, weeds, stones, roller")
+- Notes: Constructor and fields are on disk. Level fields are raw density-map values, not percentages.
+
+### FieldState:update(x, z)
+- Signature: `state:update(worldX, worldZ)`
+- Returns: nothing (fills the fields above from the density maps at that point)
+- Status: PARTIAL
+- Evidence: used (pcall-guarded) at VDT/collect/FieldInfoExporter.lua:158-165; body is not in LSI or LUADOC (LUADOC/Field/FieldState.md lists only `new`)
+- Notes: Whether `field:getFieldState()` is refreshed by the engine each frame is UNVERIFIED. Safest: fresh `FieldState.new()` plus `update(field.posX, field.posZ)` at a slow interval (VDT approach). Sampling the label point means a mixed field reads one spot only.
+
+### FieldState maximum values for percent
+- Signature: `g_currentMission.fieldGroundSystem:getMaxValue(FieldDensityMap.SPRAY_LEVEL)`
+- Returns: max level integer. `sprayPercent = sprayLevel / max`
+- Status: PARTIAL
+- Evidence: VDT/collect/FieldInfoExporter.lua:83-97 (pcall-guarded); LSI/field/FieldManager.lua:102-104 holds related max constants
+- Notes: Max value for lime, plow, roller and stubble not confirmed by a call on disk. Use only for spray; treat the others as "zero or not zero".
+
+### FruitTypeDesc growth predicates
+- Signature: `desc:getIsGrowing(gs)`, `getIsHarvestable(gs)`, `getIsPreparable(gs)`, `getIsCut(gs)`, `getIsWithered(gs)`; fields `numGrowthStates`, `minHarvestingGrowthState`, `maxHarvestingGrowthState`, `witheredState`, `cutState`, `preparedGrowthState`, `minPreparingGrowthState`, `maxPreparingGrowthState`
+- Returns: boolean for predicates. `witheredState` is nil for GRASS, MEADOW and POPLAR
+- Status: VERIFIED
+- Evidence: LSI/fruits/FruitTypeDesc.lua:876, :926, :934-950; LUADOC/Fruits/FruitTypeDesc.md:371 (`getIsWithered`); FH/Collectors.lua:560-595 (field-level classification, "VERIFIED 22 Jul across all 26 crops"); VDT/collect/FieldInfoExporter.lua:47-71 (ladder: cut, withered, growing, preparable, harvestable)
+- Notes: Growth states are discrete ids, not a timeline (POTATO harvest 9 sits above withered 7). Use the predicates or equality, never a `>` threshold. OILSEEDRADISH has `witheredState == minHarvestingGrowthState`, so report it as a mulch cover crop, not a loss (FH/Collectors.lua:570-577).
+
+### g_fruitTypeManager lookups
+- Signature: `g_fruitTypeManager:getFruitTypeByIndex(i)`, `getFruitTypeByName(n)`, `getFruitTypeNameByIndex(i)`, `getFillTypeNameByFruitTypeIndex(i)`
+- Returns: FruitTypeDesc / name string
+- Status: VERIFIED for the first three; PARTIAL for `getFillTypeNameByFruitTypeIndex` (usage only)
+- Evidence: LSI/fruits/FruitTypeManager.lua:226, :234, :251; FH/Collectors.lua:565 (usage); `desc.fillType.title` at VDT/collect/FieldInfoExporter.lua:171 gives the display title
+- Notes: Use `desc.fillType.title` for the crop display name.
+
+### Mission rule flags that gate "needs" suggestions
+- Signature: `g_currentMission.missionInfo.plowingRequiredEnabled`, `.limeRequired`, `.weedsEnabled`, `.stonesEnabled`
+- Returns: booleans
+- Status: VERIFIED
+- Evidence: LSI/base/MapOverlayGenerator.lua:345, :732 (limeRequired); LUADOC/GUI/MapOverlayGenerator.md:355, :372, :389, :909 (weedsEnabled, stonesEnabled, plowingRequiredEnabled); VDT/collect/FieldInfoExporter.lua:213-222 (needs-plow = `plowLevel == 0` and the flag; needs-lime = `limeLevel == 0` and the flag)
+- Notes: Never suggest plow, lime, weeding or stone picking when the flag is false. Precision Farming replaces the lime and spray info: VDT skips them when PF is active.
+
+### Weed state title
+- Signature: `g_currentMission.weedSystem:getFieldInfoStates()[weedState]`
+- Returns: title string or nil; `weedState == 0` means none
+- Status: PARTIAL
+- Evidence: VDT/collect/FieldInfoExporter.lua:105-129 (pcall-guarded; mirrors the HUD per its comment); no body on disk
+- Notes: Optional. A plain "has weeds" test (`weedState > 0` and `weedsEnabled`) needs no call.
+
+### FieldGroundType
+- Signature: `FieldGroundType.NONE` (global enum)
+- Returns: ground type id; `NONE` means not farmable
+- Status: PARTIAL
+- Evidence: LSI/field/FieldState.lua:27; VDT/collect/FieldInfoExporter.lua:165-168 (skip when `groundType == NONE`); LUADOC/Field/FieldState.md:44
+- Notes: Other member names (sown, plowed, cultivated and so on) are not confirmed on disk; do not use them. Derive "needs sowing" from `fruitTypeIndex == FruitType.UNKNOWN`, which is verified.
+
+### Field map position and teleport
+- Signature: `field.teleportNode`, `field.posX`, `field.posZ`
+- Returns: node id; world x and z of the label point
+- Status: VERIFIED for the fields; UNVERIFIED for any teleport or map-focus call
+- Evidence: LSI/field/Field.lua:86, :89
+- Notes: No verified call to open the map at a field or move the player. Do not promise a "go to field" action.
+
+---
+
+## C. Vehicles and fill levels
 

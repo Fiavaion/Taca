@@ -178,7 +178,6 @@ ports.assist.toggleLines()
 
 ports.fleet.list() -> { vehicleCard, ... }   -- see FleetModel
 ports.fleet.enter(vehicleId)             ports.fleet.leave()
-ports.fleet.next(+1|-1)
 
 ports.player.snapshot() -> table|nil     -- the `state.foot` table above
 ports.player.setWalk(forward, run)       -- forward -1..1, called every frame while latched
@@ -402,6 +401,45 @@ Core modules compute what to draw and where; `src/ui/*.lua` walks those results 
 
 Every drawable element is described as `{ icon, stringId, args }` so the label and the `speak`
 text come from the same place (D12).
+
+### Services
+
+`Taca.App` builds one `services` table and hands it to commands, control loops and views:
+
+```
+services.ports      the adapter interface (section 5)
+services.registry   CommandRegistry          services.sequencer  Sequencer
+services.modes      ModeMachine              services.overlays   Overlays (below)
+services.speed      SpeedSetpoint            services.pace       WalkPace
+services.toolAxes   ToolAxes                 services.steering   SteeringModel
+services.settings   :get(key) -> value, :set(key, value), :onChange(fn(key, value))
+services.attention  AttentionModel           services.jobs       JobsModel
+services.fleet      FleetModel               services.activity   ActivityLog
+services.scanner    FieldScanner             services.toasts     Toasts
+services.flags      plain table of latches, e.g. flags.lookBehind
+services.state()    -> a fresh state snapshot (section 4)
+services.dispatch(id, args, source) -> result    -- builds the state and calls the registry
+```
+
+### Overlays and views
+
+`Taca.Overlays` (`src/ui/Overlays.lua`) owns which overlay is open: `open(name, params, state)`,
+`close()`, `toggle(name, params, state)`, `current()`, `update(dtMs, state)`, `draw(state)`,
+`pointer(x, y)`, `click(x, y, state)`, `describeAt(x, y)`. While an overlay is open every
+click belongs to it and none reaches the game (ACT-6). An overlay whose view has
+`usesCursor = true` shows the real cursor and pauses the game when the `board.pause` setting is
+on (BRD-7); the Action Wheel does neither, and tracks its pointer from mouse movement so the
+vehicle keeps its steering angle and speed.
+
+Each view is a module with `View.new(services)` returning a table with the optional methods
+listed at the top of `Overlays.lua`. Views draw only through `Taca.Draw` (`src/ui/Draw.lua`),
+which wraps `ports.render` and applies the accessibility rules (mark icons for disabled and
+urgent, shortening text to fit, minimum target size). Views lay themselves out at the
+`ui.scalePct` setting, capped with `Draw:fitScale` so every control stays on screen (CFG-3).
+The same rectangles are used for drawing and for hit-testing.
+
+Always-on HUD pieces (`ModeIndicator`, `ToastView`, `HintBar`) are not overlays: they have
+`draw(state)` only and are drawn every frame when no full-screen overlay hides them.
 
 ## 10. Farm Board models
 
