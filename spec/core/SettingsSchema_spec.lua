@@ -46,7 +46,7 @@ describe("SettingsSchema", function()
         it("lists the required on/off settings", function()
             local expected = {
                 ["input.smartClick"] = false,
-                ["board.pause"] = true,
+                ["board.pause"] = false,
                 ["toast.sound"] = true,
                 ["speech.enabled"] = false,
                 ["voice.enabled"] = false,

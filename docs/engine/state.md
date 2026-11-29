@@ -496,3 +496,89 @@ Cross-cutting pitfalls found while reading:
 
 ## C. Vehicles and fill levels
 
+
+### g_currentMission.vehicleSystem.vehicles
+- Signature: `g_currentMission.vehicleSystem.vehicles` (array); `vehicleSystem:getVehicleByUniqueId(id)`
+- Returns: array of every registered vehicle and implement (all farms, pallets and horses included)
+- Status: VERIFIED
+- Evidence: LSI/VehicleSystem.lua:22, :79-80, :214, :264; VDT/collect/FleetExporter.lua:283-290 (walk, mod use)
+- Notes: Filter it. The game's own list gate is `vehicle:getShowInVehiclesOverview()` AND `getOwnerFarmId() == farmId` AND `g_currentMission.accessHandler:canPlayerAccess(vehicle)` (VDT/collect/FleetExporter.lua:131-153). `getShowInVehiclesOverview` is `showInVehicleOverview and propertyState in {OWNED, LEASED}` (LUADOC/Vehicles/Vehicle.md:2635-2647). Contract (MISSION) equipment fails that gate: VDT adds it by hand (`propertyState == VehiclePropertyState.MISSION`, no `spec_pallet`, no `spec_rideable`).
+
+### vehicle identity: name, owner, unique id
+- Signature: `vehicle:getFullName()`, `vehicle:getName()`, `vehicle:getOwnerFarmId()`, `vehicle:getUniqueId()`, `vehicle.propertyState`
+- Returns: `getFullName` = brand title plus name; `getOwnerFarmId` = farm id
+- Status: VERIFIED (name and owner); PARTIAL (`getUniqueId`)
+- Evidence: LUADOC/Vehicles/Vehicle.md:1626-1636, :2253; VDT/collect/FleetExporter.lua:146, :166-182 (`getUniqueId` named in a comment; body not on disk)
+- Notes: `uniqueId` is NIL on a multiplayer client (VDT/collect/FleetExporter.lua:166, which uses the network object id instead). A key saved with the savegame must use `uniqueId`, and nil means "cannot organise on this client". Never key on the display name.
+
+### Motor state
+- Signature: `vehicle:getIsMotorStarted()`
+- Returns: boolean
+- Status: VERIFIED
+- Evidence: LUADOC/Specializations/Motorized.md:1239
+- Notes: Implements have no motor: guard with `spec_motorized ~= nil`. `getIsAIActive` is in section A.
+
+### FillUnit API
+- Signature: `vehicle:getFillUnits()`, `getFillUnitFillLevel(i)`, `getFillUnitCapacity(i)`, `getFillUnitFillLevelPercentage(i)`, `getFillUnitFreeCapacity(i[, fillTypeIndex, farmId])`, `getFillUnitFillType(i)`, `getFillUnitLastValidFillType(i)`
+- Returns: liters (numbers); `Percentage` is a FRACTION 0..1 (`fillLevel / capacity`, 0 when capacity is 0); level and capacity return nil for a bad index
+- Status: VERIFIED
+- Evidence: LUADOC/Specializations/FillUnit.md:1198-1203 (capacity), :1313-1318 (level), :1339-1350 (percentage), :1142, :1371, :1454, :1557, :1621; use at VDT/collect/vehicle/Motor.lua:11-45
+- Notes: Check `spec_fillUnit ~= nil` first. Index is 1-based.
+
+### Fuel level (diesel, DEF, AIR consumers)
+- Signature: `vehicle:getConsumerFillUnitIndex(fillTypeIndex)`; `vehicle.spec_motorized.consumersByFillType[fillTypeIndex].fillUnitIndex`; `FillType.DIESEL`
+- Returns: fill unit index or nil; read the level with the FillUnit API
+- Status: VERIFIED
+- Evidence: LUADOC/Specializations/Motorized.md:863-871, :2105-2162 (DIESEL at :2136); VDT/collect/vehicle/Motor.lua:54-82; AD/Utils/AutoDriveUtilFuncs.lua:193
+- Notes: "Low fuel" is `percentage < threshold`; the threshold is our choice (no engine constant on disk). A nil index means "no fuel unit", not "empty".
+
+### Damage and wear
+- Signature: `vehicle:getDamageAmount()`, `vehicle:getWearTotalAmount()`, `vehicle:getRepairPrice()`, `vehicle:getDamageShowOnHud()`
+- Returns: `spec_wearable.damage` and `spec_wearable.totalAmount`; fractions (VDT feeds them to a percentage mapper); range 0..1 is inferred
+- Status: VERIFIED (functions); PARTIAL (the 0..1 range)
+- Evidence: LUADOC/Specializations/Wearable.md:289-306, :537-553, :381-389; VDT/collect/aspects/Wearable.lua:22-23
+- Notes: Guard on `spec_wearable ~= nil`. Pick our own repair threshold; `getDamageShowOnHud` body was not read.
+
+### vehicle.isBroken is NOT wear
+- Signature: `vehicle.isBroken` (boolean field)
+- Returns: true only for a machine that sank in water deeper than it tolerates; one-way flag; `getIsActive()` returns false when set
+- Status: VERIFIED
+- Evidence: VDT/collect/aspects/Broken.lua:1-30; LUADOC/Vehicles/Vehicle.md:1733
+- Notes: Use `isBroken` for "needs rescue/reset", `getDamageAmount` for "needs repair". Contradicts any plan that reads `isBroken` as worn out.
+
+### Attached implements
+- Signature: `vehicle:getAttachedImplements()`, `vehicle:getChildVehicles()`
+- Returns: not read
+- Status: UNVERIFIED
+- Evidence: none on disk read in this pass
+- Notes: Only needed for "tractor plus implement" rows. Read LUADOC/Specializations/AttacherJoints.md before use, or print in game.
+
+---
+
+## D. Animals
+
+### Husbandry placeables list
+- Signature: `g_currentMission.placeableSystem.placeables` (walk with `pairs`); keep `pl.spec_husbandryAnimals ~= nil and pl.ownerFarmId == farmId`
+- Returns: animal pens of the farm
+- Status: VERIFIED (mod-verified)
+- Evidence: FH/Collectors.lua:664-680
+- Notes: FH uses `pairs`, not `ipairs`. `ownerFarmId` is a plain field.
+
+### Husbandry counts and condition
+- Signature: `pl:getName()`, `pl:getNumOfAnimals()`, `pl:getMaxNumOfAnimals()`, `pl:getGlobalProductionFactor()`, `pl:getConditionInfos()`, `pl:getFoodInfos()`, `pl:getHusbandryFillLevel(fillTypeIndex)`, `pl:getHusbandryCapacity(fillTypeIndex)`
+- Returns: integers for counts; `getConditionInfos` returns an array of `{ title, value, ratio, invertedBar }` with `ratio` clamped 0..1 (water, straw, milk, pallets each add one; base returns `{}`)
+- Status: VERIFIED
+- Evidence: LUADOC/Specializations/PlaceableHusbandry.md:230, :247, :288, :315; LUADOC/Specializations/PlaceableHusbandryWater.md:42-62; LUADOC/Specializations/PlaceableHusbandryAnimals.md:588; FH/Collectors.lua:698-704
+- Notes: `getConditionInfos` is the safest "needs attention" source: it is what the game's info box draws. Water adds no entry when `automaticWaterSupply` is true. Read `invertedBar` before judging `ratio` (high is bad when set).
+
+### Food and water state fields
+- Signature: `pl.spec_husbandryFood.fillLevels` (fillTypeIndex to liters), `.capacity`, `.litersPerHour`; `pl:getTotalFood()`, `pl:getFoodCapacity()`; `pl.spec_husbandryWater.litersPerHour`, `.automaticWaterSupply`
+- Returns: liters. `litersPerHour` is LIVE and scales with herd size, so hours until empty = level / rate
+- Status: VERIFIED
+- Evidence: FH/Collectors.lua:706-722 ("VERIFIED: litersPerHour is LIVE"); LUADOC/Specializations/PlaceableHusbandryFood.md:224-228, :375-385
+- Notes: Total food is a SUM over fill types, so a mixed ration can look full while one type is empty. Per-type detail is in `getFoodInfos` (shape not read).
+
+---
+
+## E. Persistence, XML, paths, time, money
+

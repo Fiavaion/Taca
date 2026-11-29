@@ -172,7 +172,7 @@ describe("FleetModel", function()
         it("refuses values that are not in the pick-lists", function()
             assert.same({ false, "not_found" }, { fleet:setTag("v1", { icon = "tag_boat" }) })
             assert.same({ false, "not_found" }, { fleet:setTag("v1", { shape = "hexagon" }) })
-            assert.same({ false, "not_found" }, { fleet:setTag("v1", { colour = "pink" }) })
+            assert.same({ false, "not_found" }, { fleet:setTag("v1", { colour = "teal" }) })
             assert.same({ false, "not_found" }, { fleet:setTag("v1", { nickSecond = 15 }) })
             assert.same(
                 { false, "not_found" },
@@ -736,7 +736,7 @@ describe("FleetModel", function()
                 tags = {
                     { id = "ok", icon = "tag_car" },
                     { id = "bad-shape", shape = "hexagon" },
-                    { id = "bad-colour", colour = "pink" },
+                    { id = "bad-colour", colour = "teal" },
                     { id = "lonely-first", nickFirst = 3 },
                     { id = "empty" },
                     { icon = "tag_car" },
@@ -771,5 +771,19 @@ describe("FleetModel", function()
             fleet:restore(fleet:serialize())
             assert.equals(0, #logLines)
         end)
+    end)
+end)
+
+describe("FleetModel and Theme agree on badges", function()
+    before_each(function()
+        Load.core()
+    end)
+
+    it("uses exactly the theme's badge shapes and contrast-checked colours (FLT-1, D12)", function()
+        assert.same(Taca.Theme.BADGE_SHAPES, Taca.FleetModel.SHAPES)
+        for _, name in ipairs(Taca.FleetModel.COLOURS) do
+            assert.is_table(Taca.Theme.BADGE_COLOURS[name], name)
+        end
+        assert.equals(#Taca.Util.sortedKeys(Taca.Theme.BADGE_COLOURS), #Taca.FleetModel.COLOURS)
     end)
 end)

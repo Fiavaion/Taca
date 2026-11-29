@@ -47,7 +47,10 @@ SettingsSchema.DEFS = {
     choice("look.slowPct", "speed", 50, { 25, 50, 75, 100 }),
     choice("input.minIntervalMs", "input", 250, { 0, 150, 250, 400, 600 }, 5),
     bool("input.smartClick", "input", false),
-    bool("board.pause", "board", true),
+    -- BRD-7 asks for "on". It ships off until an in-game check confirms that clicks still
+    -- reach an overlay while the game is paused (docs/engine/shell-ui.md, open items);
+    -- otherwise a paused board could not be closed.
+    bool("board.pause", "board", false),
     choice("board.fuelLowPct", "board", 15, { 5, 10, 15, 20, 30 }),
     choice("board.fillLowPct", "board", 10, { 5, 10, 15, 20, 30 }),
     choice("board.grainFullPct", "board", 90, { 70, 80, 90, 95 }),
