@@ -5,6 +5,8 @@ local Strings = {}
 
 Strings.TABLES = {}
 Strings.DEFAULT = "en"
+-- Ids registered twice, as "lang:id". A spec asserts this stays empty for the shipped tables.
+Strings.DUPLICATES = {}
 
 local language = Strings.DEFAULT
 local warned = {}
@@ -19,6 +21,7 @@ function Strings.add(lang, entries)
     end
     for id, entry in pairs(entries) do
         if target[id] ~= nil then
+            Strings.DUPLICATES[#Strings.DUPLICATES + 1] = lang .. ":" .. id
             Taca.Log.error("Strings: duplicate id %s (%s)", id, lang)
         end
         target[id] = entry

@@ -189,6 +189,8 @@ ports.input.mouseDelta() -> dx, dy       -- since last frame, normalised screen 
 ports.input.setCursor(bool)              ports.input.setWheelCaptured(bool)
 
 ports.ai.activeJobs() -> { jobCard, ... }    -- see JobsModel
+ports.ai.subscribe({ started = fn(jobCard), stopped = fn(stopInfo) })   ports.ai.unsubscribe()
+                                             -- stopInfo = { jobId, vehicleId, vehicleName, reasonClass }
 ports.ai.stopJob(jobId)
 ports.ai.sendToField(vehicleId, fieldId)     -- BRD-10, only if spike S8 passes
 
@@ -201,7 +203,7 @@ ports.animals.list() -> { { id, name, foodPct, waterPct, count }, ... }
 
 ports.storage.loadSettings() -> table    ports.storage.saveSettings(table)
 ports.storage.loadSave() -> table|nil    ports.storage.saveSave(table)
-ports.storage.writeDiag(name, text)
+ports.storage.writeDiag(name, text)      ports.storage.settingsPath() -> string
 
 ports.sound.play(cueId)
 ports.render.*                           -- see section 9
@@ -287,6 +289,8 @@ through `services` and the game through `ports` (also passed as `run`'s third ar
 | `field.show` | any | `args.fieldId` on the map | `no_field` |
 | `board.dismiss` | any | `args.key`: hide one attention item until it recurs | `not_found` |
 | `wheel.more` | any | switch the open wheel to its other ring | — |
+| `overlay.close` | any | close whichever overlay is open | — |
+| `game.settings` | any | open the Taca settings overlay | — |
 | `speech.again` / `speech.read` / `voice.listen` | any | M5–M6, sent over the bridge | `disabled` |
 
 No command spends money, sells, deletes or resets anything (D14). A spec asserts the catalogue
@@ -311,12 +315,13 @@ seq:start(id, state) -> ok, reason        -- `busy` when one is already running
 seq:update(state)                          -- call every frame with a fresh state
 seq:cancel()
 seq:status() -> { id, index, count, label } | nil
-seq:onFinish(fn)                           -- fn({ id, ok, reason, failedLabel, index })
+seq:onFinish(fn)            -- fn({ id, ok, reason, failedLabel, index, count, cancelled })
 ```
 
 A step runs its command through the registry with `source = "sequence"`; a failed dispatch or a
 `waitFor` that does not turn true within `timeoutMs` ends the sequence with that step's
-`label` in the result (CMD-5). Any `vehicle.stop` dispatch cancels a running sequence.
+`label` in the result (CMD-5). A successful `vehicle.stop` from anything but the sequence
+itself cancels a running sequence (Stop always wins).
 
 `work.start`: unfold all → lower all → power on all → set work speed (the lowest `workKph` of
 the tools) → steering assist on (skipped when unavailable). `work.stop` is the reverse:
@@ -330,8 +335,8 @@ assist off → speed 0 → power off → raise → fold.
   holds), `tool` (mouse X/Y drive tool axes).
 - foot: `walk` (mouse turns, wheel sets pace) — on foot the mouse always turns the player, so
   the only latch is the pace.
-- overlays (`wheel`, `board`, `picker`, `resume`) are pushed on top and restore the mode that
-  was active when they close.
+- overlays (`wheel`, `board`, `picker`, `resume`, `settings`) sit on top; the mode underneath
+  is untouched and is back in force when the overlay closes.
 
 ```lua
 local mm = Taca.ModeMachine.new({ lookReturnMs = 4000 })   -- 0 disables auto-return
@@ -341,7 +346,7 @@ mm:toggleLook()  mm:toggleTool()     mm:openOverlay(name) mm:closeOverlay()
 mm:update(dtMs, mouseMoved)          -- runs the auto-return timer in look mode
 mm:steersWithMouse(assistActive) -> bool   -- drive mode, no overlay, assist not steering
 mm:serialize() -> table              mm:restore(table)
-mm:onChange(fn)                      -- fn(mode, overlay)
+mm:onChange(fn)                      -- fn(mode, overlay, context)
 ```
 
 `Taca.SteeringModel`, `Taca.SpeedSetpoint`, `Taca.WalkPace` and `Taca.ToolAxes` (core) hold
@@ -443,8 +448,9 @@ activities; `Taca.ResumeModel` builds the resume card from both.
 
 ## 12. Settings
 
-`Taca.SettingsSchema.DEFS` is the one list of settings: `{ key, kind = "bool"|"choice"|"number",
-default, choices, min, max, step, stringId, group }`. `SettingsSchema.defaults()`,
+`Taca.SettingsSchema.DEFS` is the one list of settings: `{ key, kind = "bool"|"choice",
+default, choices, stringId, choiceStringIds, group }`. Every setting is a discrete choice, so
+the settings overlay needs no typing and no sliders. `SettingsSchema.defaults()`,
 `SettingsSchema.coerce(table) -> table` (unknown keys dropped, bad values replaced by the
 default), `SettingsSchema.get(key)`. The settings page, the storage adapter and "Restore
 defaults" all read this list.

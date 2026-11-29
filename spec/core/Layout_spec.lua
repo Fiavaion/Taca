@@ -1,0 +1,170 @@
+local Load = require("spec.support.load")
+
+describe("Layout", function()
+    local L
+
+    before_each(function()
+        Load.core()
+        L = Taca.Layout
+    end)
+
+    it("defines the 1920x1080 reference canvas", function()
+        assert.equals(1920, L.REF_W)
+        assert.equals(1080, L.REF_H)
+    end)
+
+    describe("contains", function()
+        local r
+
+        before_each(function()
+            r = L.rect(10, 20, 100, 50)
+        end)
+
+        it("includes left and top edges and excludes right and bottom", function()
+            assert.is_true(L.contains(r, 10, 20))
+            assert.is_true(L.contains(r, 109.9, 69.9))
+            assert.is_false(L.contains(r, 110, 30))
+            assert.is_false(L.contains(r, 50, 70))
+            assert.is_false(L.contains(r, 9.9, 30))
+            assert.is_false(L.contains(r, 50, 19.9))
+        end)
+
+        it("never matches two adjacent rectangles for one point", function()
+            local a = L.rect(0, 0, 100, 100)
+            local b = L.rect(100, 0, 100, 100)
+            assert.is_true(L.contains(b, 100, 50))
+            assert.is_false(L.contains(a, 100, 50))
+        end)
+
+        it("matches nothing in an empty rectangle", function()
+            assert.is_false(L.contains(L.rect(5, 5, 0, 0), 5, 5))
+        end)
+    end)
+
+    describe("inset", function()
+        it("shrinks every side", function()
+            assert.same(L.rect(20, 30, 80, 30), L.inset(L.rect(10, 20, 100, 50), 10))
+        end)
+
+        it("never goes negative and stays centred when it vanishes", function()
+            local r = L.inset(L.rect(0, 0, 100, 40), 30)
+            assert.equals(0, r.h)
+            assert.equals(40, r.w)
+            assert.equals(20, r.y)
+            local gone = L.inset(L.rect(0, 0, 10, 10), 100)
+            assert.equals(0, gone.w)
+            assert.equals(0, gone.h)
+            assert.equals(5, gone.x)
+        end)
+
+        it("leaves the rectangle alone for zero", function()
+            assert.same(L.rect(1, 2, 3, 4), L.inset(L.rect(1, 2, 3, 4), 0))
+        end)
+    end)
+
+    describe("centre", function()
+        it("centres a rectangle on the screen", function()
+            assert.same(L.rect(760, 340, 400, 400), L.centre(400, 400, 1920, 1080))
+        end)
+    end)
+
+    describe("clampInto", function()
+        it("leaves an on-screen rectangle alone", function()
+            assert.same(L.rect(10, 10, 100, 100), L.clampInto(L.rect(10, 10, 100, 100), 1920, 1080))
+        end)
+
+        it("moves a rectangle fully on screen from every side", function()
+            assert.same(L.rect(0, 0, 100, 100), L.clampInto(L.rect(-50, -20, 100, 100), 1920, 1080))
+            assert.same(
+                L.rect(1820, 980, 100, 100),
+                L.clampInto(L.rect(1900, 1050, 100, 100), 1920, 1080)
+            )
+        end)
+
+        it("pins an oversize rectangle to 0 and shrinks it", function()
+            assert.same(L.rect(0, 0, 800, 600), L.clampInto(L.rect(300, 200, 2000, 900), 800, 600))
+        end)
+    end)
+
+    describe("grid", function()
+        it("is row-major with equal cells and gaps only between cells", function()
+            local cells = L.grid(L.rect(100, 200, 320, 220), 3, 2, 10)
+            assert.equals(6, #cells)
+            assert.same(L.rect(100, 200, 100, 105), cells[1])
+            assert.same(L.rect(210, 200, 100, 105), cells[2])
+            assert.same(L.rect(320, 200, 100, 105), cells[3])
+            assert.same(L.rect(100, 315, 100, 105), cells[4])
+            assert.same(L.rect(320, 315, 100, 105), cells[6])
+        end)
+
+        it("exactly fills the area", function()
+            local area = L.rect(40, 60, 1000, 700)
+            local cells = L.grid(area, 4, 3, 16)
+            local last = cells[#cells]
+            assert.is_near(area.x + area.w, last.x + last.w, 1e-9)
+            assert.is_near(area.y + area.h, last.y + last.h, 1e-9)
+            assert.equals(cells[1].x, area.x)
+            assert.equals(cells[1].y, area.y)
+        end)
+
+        it("with one cell and no gap is the area", function()
+            local area = L.rect(1, 2, 30, 40)
+            assert.same({ area }, L.grid(area, 1, 1, 0))
+        end)
+    end)
+
+    describe("stack", function()
+        it("lists items from the top at full width", function()
+            local items = L.stack(L.rect(10, 20, 300, 400), 3, 100, 10)
+            assert.same(L.rect(10, 20, 300, 100), items[1])
+            assert.same(L.rect(10, 130, 300, 100), items[2])
+            assert.same(L.rect(10, 240, 300, 100), items[3])
+        end)
+
+        it("omits items that do not fit entirely", function()
+            -- 3 * 100 + 2 * 10 = 320 fits exactly in 320; a 4th would not
+            assert.equals(3, #L.stack(L.rect(0, 0, 50, 320), 4, 100, 10))
+            assert.equals(2, #L.stack(L.rect(0, 0, 50, 319), 4, 100, 10))
+            assert.equals(0, #L.stack(L.rect(0, 0, 50, 99), 4, 100, 10))
+        end)
+
+        it("never returns more than asked for", function()
+            assert.equals(2, #L.stack(L.rect(0, 0, 50, 1000), 2, 100, 10))
+            assert.equals(0, #L.stack(L.rect(0, 0, 50, 1000), 0, 100, 10))
+        end)
+    end)
+
+    describe("columns", function()
+        it("makes equal full-height columns", function()
+            local cols = L.columns(L.rect(0, 10, 320, 500), 3, 10)
+            assert.same(L.rect(0, 10, 100, 500), cols[1])
+            assert.same(L.rect(110, 10, 100, 500), cols[2])
+            assert.same(L.rect(220, 10, 100, 500), cols[3])
+        end)
+    end)
+
+    describe("scale", function()
+        it("applies a percentage", function()
+            assert.equals(160, L.scale(100, 160))
+            assert.equals(50, L.scale(100, 50))
+            assert.equals(0, L.scale(100, 0))
+        end)
+
+        it("scales a rectangle about an origin", function()
+            local r = L.rect(100, 100, 50, 20)
+            assert.same(L.rect(200, 200, 100, 40), L.scaleRect(r, 200))
+            assert.same(L.rect(100, 100, 100, 40), L.scaleRect(r, 200, 100, 100))
+            assert.same(L.rect(150, 150, 100, 40), L.scaleRect(r, 200, 50, 50))
+        end)
+    end)
+
+    describe("hit", function()
+        it("returns the first rectangle containing the point", function()
+            local rects = { L.rect(0, 0, 100, 100), L.rect(50, 50, 100, 100) }
+            assert.equals(1, L.hit(rects, 60, 60))
+            assert.equals(2, L.hit(rects, 120, 120))
+            assert.is_nil(L.hit(rects, 500, 500))
+            assert.is_nil(L.hit({}, 0, 0))
+        end)
+    end)
+end)

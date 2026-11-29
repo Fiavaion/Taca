@@ -197,6 +197,10 @@ Each is binding unless the product owner changes it in this file.
 - **D15. Local only.** No network, no telemetry, no cloud speech. Voice data stays on the machine (BRG-4, SPK-6).
 - **D16. "Seen working" is the bar.** A milestone is done when its checklist has been run in the game and its play test with the primary user has passed, not when tests are green.
 - **D17. Keep personal details out of the repository.** Docs describe functional constraints only (R§1).
+- **D18. Build-ahead mode (product owner, 2026-11-29).** The game is not yet installed on the dev PC, so the code for M0–M6 is written before any in-game check can run. Three rules keep that honest:
+  1. A milestone has two states. **Built**: its code exists, the local gate is green (StyLua, Luau syntax, `busted`), every engine call cites an entry in `docs/engine/`, and an independent review has passed. **Accepted**: its §8 checklist and play test have passed in the game. Only *accepted* satisfies D16. Building M(n+1) on a merely *built* M(n) is allowed.
+  2. A spike that cannot run is answered provisionally from the reference sources. Its result in `docs/spikes/` is marked "provisional — pending in-game run", names the fallback already chosen in §7, and lists the exact in-game check that settles it.
+  3. When the game is installed, acceptance runs in milestone order starting at S1. A failed spike or checklist stops new feature work until the affected code is reworked.
 
 ---
 
@@ -424,8 +428,8 @@ Defaults if unanswered: mouse in the stronger hand with middle click for the whe
 ## 12. Working rules for Claude Code
 
 1. Read `RESEARCH.md` first. Follow the lookup order at its top before writing any engine call.
-2. Do the milestones in order. Do not start M(n+1) until M(n) meets §8, including its play test.
-3. If a spike fails, stop, write the result, and propose the fallback from the table. Do not improvise a third route silently.
+2. Do the milestones in order. A milestone is *accepted* only when it meets §8, including its play test. Under D18 the next milestone may be *built* on one that is built but not yet accepted; never describe a built milestone as done.
+3. If a spike fails in the game, stop, write the result, and propose the fallback from the table. Do not improvise a third route silently. A spike that cannot run yet is recorded as provisional (D18).
 4. Keep `src/core/` free of engine globals; add a spec for every core module.
 5. One change per commit. No commented-out code. No copied code from GPL-3.0, all-rights-reserved or unlicensed mods.
 6. After every in-game run, read `log.txt` and report every line with the `[Taca]` prefix at warning level or above, plus any `Error:` or `LUA call stack:` line.

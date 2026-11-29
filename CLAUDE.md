@@ -21,13 +21,15 @@ guess, never assume. A design decision changes in `docs/PRD.md` first, then in c
   one glanceable screen. Speech arrives later through an optional companion program.
 - Stack: Lua 5.1-compatible Luau inside the game sandbox; `busted` for core unit tests;
   StyLua for formatting; PowerShell for the dev loop.
-- Requirements and binding decisions: `docs/PRD.md`. Verified engine facts, with their evidence
-  marks: `docs/RESEARCH.md`. Both are large — read the section you need, not the whole file.
+- Requirements and binding decisions: `docs/PRD.md`. Background research: `docs/RESEARCH.md`.
+  Module contracts: `docs/ARCHITECTURE.md`. Verified engine calls: `docs/engine/*.md`. All are
+  large — read the section you need, not the whole file.
 
 # Binding rules for this mod (digest of PRD §5 and §12 — the PRD holds the full wording)
 1. **Never invent an engine function.** Lookup order, stop at the first hit: the game's own Lua
    on this PC → GDN LUADOC → the community LUADOC → a reference mod in RESEARCH §10. If none has
-   it, write a spike. Do not build on a claim RESEARCH marks `[OPEN]`.
+   it, write a spike. The verified calls, with evidence, are in `docs/engine/*.md`; an engine
+   call with no entry there is not written.
 2. **One command registry.** Every input (mouse, wheel, board, console, later the bridge)
    dispatches through it. UI and input code never call the game directly.
 3. **Engine access through adapters only.** `src/core/` is plain Lua with no engine globals and
@@ -35,10 +37,13 @@ guess, never assume. A design decision changes in `docs/PRD.md` first, then in c
    function carries a comment naming where the call was verified.
 4. **No holds, chords, double-clicks, timed presses or drags** in any default interaction. A
    feature that cannot meet this is redesigned, not shipped with an exception.
-5. **Milestones in order.** M(n+1) does not start until M(n) meets PRD §8, including the
-   in-game checklist and the play test.
+5. **Milestones in order; "built" is not "accepted" (PRD D18).** A milestone is *built* when
+   its code, specs, cited engine calls and review are in place, and *accepted* only when its
+   PRD §8 checklist and play test pass in the game. The next milestone may be built on a
+   built one. Never call a built milestone done.
 6. **A failed spike stops the work.** Write the result, propose the fallback from the PRD's
-   table, and wait. Never improvise a third route silently.
+   table, and wait. Never improvise a third route silently. A spike that cannot run yet is
+   written up as provisional, with the in-game check that settles it.
 7. **You cannot see the game.** Say plainly what was verified by test or log and what still
    needs a person to look at. After every in-game run, read `log.txt` and report every
    `[Taca]` line at warning level or above, plus any `Error:` or `LUA call stack:` line.
@@ -54,11 +59,13 @@ guess, never assume. A design decision changes in `docs/PRD.md` first, then in c
 12. All user-facing text comes from the string table; every UI string has a `speak` variant.
 
 # Build & Test
-- Nothing is installed or built yet. M0 delivers: Lua 5.1 + `busted` + StyLua, `tools/dev.ps1`
-  (pack → deploy → launch → tail log), and CI running `busted` and a StyLua check.
-- Planned canonical commands (confirm and correct here when M0 lands them):
-  unit tests `busted` (scope a run with `busted spec/<name>_spec.lua`); format check
-  `stylua --check .`; in-game loop `tools/dev.ps1`.
+- Toolchain on this PC: Lua 5.1 + LuaRocks + `busted` in `D:\Tools\lua51`, StyLua in
+  `D:\Tools\stylua`, the Luau compiler (the game's dialect) in `D:\Tools\luau`.
+- **The gate, one command:** `tools\check.ps1` — StyLua check, Luau syntax check of every mod
+  file, then `busted`. `tools\check.ps1 -Fix` reformats first. Scope a run with
+  `tools\check.ps1 -Spec spec\core\Sequencer_spec.lua`.
+- In-game loop: `tools\dev.ps1` (pack → deploy → launch → tail log).
+- Mod code must be valid in both Lua 5.1 and Luau; `docs/ARCHITECTURE.md` §1 lists the rules.
 - Game log: `%USERPROFILE%\Documents\My Games\FarmingSimulator2025\log.txt`, overwritten on
   each launch.
 
@@ -117,9 +124,8 @@ guess, never assume. A design decision changes in `docs/PRD.md` first, then in c
   this session; if it isn't verified, say so — never report work you can't point to.
 
 # Scope & Dependencies
-- In scope now: M0–M3 (foundation and spikes, one-handed driving, on foot + Action Wheel, Farm
-  Board). Next: M4 fleet organisation. Deferred: M5–M6 (bridge, companion, speech, voice,
-  Irish strings) and everything in PRD §10.
+- In scope (product owner, 2026-11-29): M0–M6, built in order under PRD D18. Deferred:
+  everything in PRD §10.
 - Add a dependency only when it's needed right now for an in-scope feature. The mod itself
   requires no other mod.
 - Anything user-facing: validate the UI with dummy data before building the model behind it.

@@ -51,6 +51,7 @@ Taca.Strings.add("en", {
     ["cmd.game.time.faster"] = { label = "Time faster", speak = "Make time go faster" },
     ["cmd.game.time.slower"] = { label = "Time slower", speak = "Make time go slower" },
     ["cmd.game.save"] = { label = "Save game", speak = "Save the game" },
+    ["cmd.game.settings"] = { label = "Settings", speak = "Open the settings" },
     -- board actions
     ["cmd.worker.stop"] = { label = "Stop worker", speak = "Stop this worker" },
     ["cmd.worker.send"] = { label = "Send worker", speak = "Send a worker" },

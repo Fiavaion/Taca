@@ -86,6 +86,10 @@ describe("Strings", function()
         assert.is_truthy(lines[1]:find("duplicate id t.dup"))
     end)
 
+    it("ships no id twice", function()
+        assert.same({}, Taca.Strings.DUPLICATES)
+    end)
+
     it("gives every English entry a non-empty label and speak text (D12)", function()
         for id, entry in pairs(Taca.Strings.TABLES.en) do
             assert.is_string(entry.label, id)
