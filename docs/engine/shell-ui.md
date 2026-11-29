@@ -649,7 +649,7 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: n/a
 - Status: VERIFIED
 - Evidence: fsTools/src/fstools/pack.py:17-38; Steam app id 2300320 (config.py:5, cli.py:49-55)
-- Notes: Launch with `steam -applaunch 2300320`. `tools/pack.ps1` builds `.scratch/FS25_Taca.zip` with the same exclusions and forward-slash entry names, and fails without the icon unless `-AllowMissingIcon`. `tools/dev.ps1` packs, copies to `Documents/My Games/FarmingSimulator2025/mods`, launches `-GameExe` if given, and tails `log.txt` filtered to `[Taca]`, `Error:`, `LUA call stack:`; it stops with a message when the game folder does not exist.
+- Notes: Launch with `steam -applaunch 2300320`. `tools/pack.ps1` builds `.scratch/FS25_Taca.zip` with the same exclusions and forward-slash entry names, and fails without the icon. `tools/dev.ps1` packs, copies to `Documents/My Games/FarmingSimulator2025/mods`, launches `-GameExe` if given, and tails `log.txt` filtered to `[Taca]`, `Error:`, `LUA call stack:`; it stops with a message when the game folder does not exist.
 
 ### TestRunner
 - Signature: `TestRunner_public.exe <zip> -g <gameDir> [--verbose]`

@@ -5,14 +5,10 @@
     modDesc.xml sits at the root of the zip and entry names use forward slashes
     (docs/engine/shell-ui.md "Packing and deploy"). Editor and doc files are left out, as
     fsTools' pack.py does. The game refuses a zip mod without its icon, so a missing icon
-    fails the pack unless -AllowMissingIcon is given (for builds before the icon exists).
+    fails the pack.
       tools\pack.ps1
-      tools\pack.ps1 -AllowMissingIcon
     Prints the zip path and its entry list. Writes only into the repo's .scratch folder.
 #>
-param(
-    [switch]$AllowMissingIcon
-)
 
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
@@ -32,12 +28,8 @@ if (-not $iconName) {
     exit 1
 }
 if (-not (Test-Path -LiteralPath (Join-Path $modDir $iconName))) {
-    if ($AllowMissingIcon) {
-        Write-Warning "pack: icon $iconName is missing; the game will refuse this zip until it exists"
-    } else {
-        Write-Error "pack: icon $iconName is missing (use -AllowMissingIcon for a test build)"
-        exit 1
-    }
+    Write-Error "pack: icon $iconName is missing; the game refuses a zip mod without it"
+    exit 1
 }
 
 # Same exclusions as fsTools src/fstools/pack.py (EXCLUDE_FILES, EXCLUDE_DIRS).

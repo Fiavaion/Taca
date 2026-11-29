@@ -9,14 +9,12 @@
                The flag is seen only as a restart argument in two mods
                (docs/engine/shell-ui.md "Restart into a savegame", PARTIAL): check that it
                works on a cold launch, or pick the save by hand.
-    -AllowMissingIcon  passes through to tools\pack.ps1.
     The log tail shows only "[Taca]", "Error:" and "LUA call stack:" lines (CLAUDE.md rule 7).
     Writes only into the repo's .scratch folder and the game's mods folder.
 #>
 param(
     [string]$GameExe = "",
-    [int]$Savegame = 0,
-    [switch]$AllowMissingIcon
+    [int]$Savegame = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,7 +36,7 @@ if ($Savegame -gt 0 -and -not $GameExe) {
     exit 1
 }
 
-& (Join-Path $PSScriptRoot "pack.ps1") -AllowMissingIcon:$AllowMissingIcon
+& (Join-Path $PSScriptRoot "pack.ps1")
 if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { exit 1 }
 $zipPath = Join-Path (Split-Path -Parent $PSScriptRoot) ".scratch\FS25_Taca.zip"
 
