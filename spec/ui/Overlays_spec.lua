@@ -103,16 +103,16 @@ describe("Overlays", function()
     end)
 
     it("survives a view that throws", function()
-        overlays:register("bad", {
+        overlays:register("resume", {
             usesCursor = true,
             draw = function()
                 error("draw boom")
             end,
         })
         Load.captureLog("warn")
-        overlays:open("bad")
+        overlays:open("resume")
         overlays:draw({})
         overlays:draw({})
-        assert.equals("bad", overlays:current())
+        assert.equals("resume", overlays:current())
     end)
 end)
