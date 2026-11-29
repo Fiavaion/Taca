@@ -11,7 +11,7 @@ voice commands. The mod works the same with no companion running (BRG-5).
 
 ## 1. Rules
 
-1. **Local only (BRG-4).** A named pipe and three files in the player's own game folder.
+1. **Local only (BRG-4).** A named pipe and four files in the player's own game folder.
    The mod contains no network code. The companion listens on no network port; from M6 it
    makes one outgoing connection, to the speech hub on `127.0.0.1`.
 2. **No extra powers (BRG-2).** The only thing a client can ask for is a command from the
@@ -38,6 +38,11 @@ frame uses the usual default below.
 ```
 
 All text is UTF-8. JSON frames never contain a raw newline.
+
+The mod writes the pipe from the game's own thread, and that write waits while the pipe is
+full. A client must therefore keep reading whatever else it is doing: the thread that reads
+the pipe does nothing else and hands each line on to another. A client that stops reading
+stops the game.
 
 ## 3. Presence and reconnecting
 

@@ -108,7 +108,8 @@ function VehicleCommands.register(reg, services)
         context = "vehicle",
         canRun = workerDriving,
         run = function(state, args, ports)
-            if type(args.kph) ~= "number" or args.kph < 0 then
+            -- written so that NaN and infinity are refused along with a negative speed
+            if type(args.kph) ~= "number" or not (args.kph >= 0 and args.kph < math.huge) then
                 return false, "failed"
             end
             if args.kph > 0 then

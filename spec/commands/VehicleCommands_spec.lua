@@ -200,6 +200,13 @@ describe("VehicleCommands", function()
             expectFail("failed", h.run("vehicle.speed.set", { kph = "fast" }))
         end)
 
+        it("refuses a speed that is not a finite number, and keeps the setpoint", function()
+            h.run("vehicle.speed.set", { kph = 12 })
+            expectFail("failed", h.run("vehicle.speed.set", { kph = 0 / 0 }))
+            expectFail("failed", h.run("vehicle.speed.set", { kph = math.huge }))
+            assert.equals(12, setpoint())
+        end)
+
         it("refuses while a worker drives", function()
             startWorker()
             expectFail("worker_active", h.run("vehicle.speed.set", { kph = 10 }))

@@ -147,6 +147,17 @@ local function column(definition, cards, requestedPage, pageSize)
     }
 end
 
+-- The advice that makes a "Next up" card: everything but "wait".
+local function actionable(list)
+    local out = {}
+    for _, advice in ipairs(list or {}) do
+        if advice.action ~= "wait" then
+            out[#out + 1] = advice
+        end
+    end
+    return out
+end
+
 function BoardModel.build(input)
     local pages = input.pages or {}
     local favourites = input.favourites or {}
@@ -164,11 +175,8 @@ function BoardModel.build(input)
     end
 
     local upcoming = {}
-    for _, advice in ipairs(input.advice or {}) do
-        if advice.action ~= "wait" then
-            upcoming[#upcoming + 1] =
-                nextCard(advice, vehicles, favourites, input.canShowField == true)
-        end
+    for index, advice in ipairs(actionable(input.advice)) do
+        upcoming[index] = nextCard(advice, vehicles, favourites, input.canShowField == true)
     end
 
     return {
@@ -183,16 +191,10 @@ end
 -- How many cards each column holds over all its pages, as spoken when the board opens
 -- (SPK-1). Takes the same `attention`, `jobs` and `advice` as `build`.
 function BoardModel.counts(input)
-    local upcoming = 0
-    for _, advice in ipairs(input.advice or {}) do
-        if advice.action ~= "wait" then
-            upcoming = upcoming + 1
-        end
-    end
     return {
         attention = #(input.attention or {}),
         working = #(input.jobs or {}),
-        next = upcoming,
+        next = #actionable(input.advice),
     }
 end
 

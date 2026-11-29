@@ -84,13 +84,14 @@ describe("BridgeAdapter", function()
     end)
 
     describe("the folder", function()
-        it("is modSettings/FS25_Taca/bridge/, created once with its parents", function()
+        it("is modSettings/FS25_Taca/bridge/, which the mod does not create", function()
             assert.equals(DIR, bridge.dir())
-            assert.equals(DIR, bridge.dir())
+            bridge.readSession()
+            bridge.readCommand()
+            bridge.writeFile("state.json", "{}")
             assert.same({
                 PROFILE .. "modSettings/",
                 PROFILE .. "modSettings/FS25_Taca/",
-                DIR,
             }, rec.folders)
         end)
 
@@ -304,6 +305,25 @@ describe("BridgeAdapter", function()
             end
             assert.same({}, written)
             assert.same({}, opened)
+        end)
+
+        it("closes the file when the write throws", function()
+            local closed = 0
+            build({
+                open = function()
+                    return {
+                        write = function()
+                            error("disk full")
+                        end,
+                        close = function()
+                            closed = closed + 1
+                        end,
+                    }
+                end,
+            })
+            assert.same({ false, "failed" }, { bridge.writeFile("state.json", "{}") })
+            assert.equals(1, closed)
+            failures = { "bridge.file.write" }
         end)
 
         it("fails quietly when the file cannot be opened", function()

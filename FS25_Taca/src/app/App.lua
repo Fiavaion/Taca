@@ -371,8 +371,7 @@ function App:tick(state)
         return ports.fields.scan(field.id)
     end)
     services.toasts:update(nowMs)
-    -- BRG-5: whatever the companion's files or pipe do, the game carries on.
-    Taca.Safe.call("bridge.update", services.bridge.update, services.bridge, state)
+    services.bridge:update(state)
 end
 
 function App:update(dtMs)

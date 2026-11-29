@@ -19,9 +19,15 @@ silent stall.
 - Every state frame is also written to `state.json`, and events stay in the frame's `recent`
   list, so the companion can work from the files alone if the pipe never opens.
 - With no companion the mod does one file-existence check every two seconds and nothing else.
-- Not known: whether the game's `io.open` accepts a pipe path on this PC and build; what a
-  state frame costs per frame here; whether the game's file write and the companion's read of
-  the same file ever collide in a way a retry does not cover.
+- A pipe write waits while the pipe is full, and the mod writes on the game's own thread.
+  The companion therefore reads the pipe on a thread that does nothing else (PROTOCOL.md
+  §2). Step 8 below checks that a companion which stops anyway does not stop the game.
+- Not known: whether the game's `io.open` accepts a pipe path on this PC and build, and
+  connects to a pipe the companion opened in byte mode; what a state frame costs per frame
+  here; whether the game's file write and the companion's read of the same file ever collide
+  in a way a retry does not cover; whether the game's XML reader accepts the session and
+  command files as the companion writes them (no XML declaration, and names with accented
+  letters); whether the mod's update runs while the game's own menu is open.
 
 Evidence: `docs/engine/shell-ui.md` section F; `docs/PROTOCOL.md`. Unit specs cover both
 ends against stand-ins (`spec/bridge/`, `companion/tests/`).
@@ -43,6 +49,16 @@ ends against stand-ins (`spec/bridge/`, `companion/tests/`).
 6. With `tacaOverlay` on, compare the frame rate with the companion running and not running.
 7. Run a network capture (for example Windows Resource Monitor, Network tab) for both
    programs for a few minutes: neither shows any connection.
+8. Stall the companion while the game runs: select some text in its console window with the
+   mouse and leave the selection for a minute, then press Esc; after that, suspend the
+   process from Resource Monitor for a minute and resume it. The game must not freeze or
+   stutter either time. If it does, the pipe is switched off (see "If it fails").
+9. Open the game's own menu (Esc) for 20 seconds with the companion running, then close it.
+   The companion's window must not report the mod gone and back; if it does, note it here:
+   presence then needs a longer limit while a menu is open.
+10. Run `python -m taca_companion send fleet.enter id=Móinéar`. There is no such vehicle, so
+    the answer is a refusal in words; any answer at all shows that the game read a command
+    file with an accented letter in it. No answer within a few seconds is the failure.
 
 ## If it fails
 

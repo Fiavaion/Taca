@@ -396,14 +396,37 @@ describe("Bridge", function()
             assert.is_false(world.vehicles.t1.lightsOn)
         end)
 
-        it("that throws inside the port does not break the frame", function()
+        it("with a speed that is not a number sets nothing", function()
+            farm()
+            world:enter("t1")
+            connect()
+            send({
+                id = "k1",
+                req = "r1",
+                name = "vehicle.speed.set",
+                args = { { key = "kph", type = "n", value = "1e999" } },
+            })
+            assert.equals("failed", last("ack").reason)
+            assert.equals(0, ctx.app.services.speed:signedKph())
+        end)
+
+        it("that throws inside the port costs that step only, and one log line", function()
             farm()
             connect()
             ctx.ports.bridge.readCommand = function()
                 error("boom")
             end
-            run(500)
+            local before = #frames("state")
+            run(2000)
             assert.is_true(ctx.app.services.bridge:isPresent())
+            assert.is_true(#frames("state") - before >= 7)
+            local warnings = 0
+            for _, line in ipairs(ctx.log) do
+                if line:find("bridge.command", 1, true) ~= nil then
+                    warnings = warnings + 1
+                end
+            end
+            assert.equals(1, warnings)
         end)
     end)
 
@@ -526,6 +549,11 @@ describe("Bridge", function()
         it("marks a file with an unreadable argument as not valid", function()
             for _, arg in ipairs({
                 { key = "n", type = "n", value = "x" },
+                { key = "n", type = "n", value = "nan" },
+                { key = "n", type = "n", value = "inf" },
+                { key = "n", type = "n", value = "-inf" },
+                { key = "n", type = "n", value = "1e999" },
+                { key = "n", type = "n", value = "-1e999" },
                 { key = "", type = "s", value = "x" },
                 { key = "a", type = "q", value = "x" },
                 { key = "a", type = "s" },

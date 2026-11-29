@@ -85,7 +85,6 @@ function Toasts:show(toast, nowMs)
     toast.shownMs = nowMs
     toast.expiresMs = nowMs + (toast.urgent and self.urgentMs or self.durationMs)
     self.shown[#self.shown + 1] = toast
-    self.latest = toast
     for index = 1, #self.listeners do
         local ok, problem = pcall(self.listeners[index], toast)
         if not ok then
@@ -139,16 +138,10 @@ end
 function Toasts:clear()
     self.shown = {}
     self.queue = {}
-    self.latest = nil
 end
 
 function Toasts:onShow(fn)
     self.listeners[#self.listeners + 1] = fn
-end
-
--- The most recently shown notice, kept after it expires so "Say again" can repeat it.
-function Toasts:last()
-    return self.latest
 end
 
 Taca.Toasts = Toasts

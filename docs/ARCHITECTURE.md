@@ -225,7 +225,7 @@ ports.storage.onGameSave(fn)             -- fn() runs each time the game saves
 
 ports.sound.play(cueId)
 ports.render.*                           -- see section 9
-ports.bridge.dir() -> string|nil          -- modSettings/FS25_Taca/bridge/, created on first use
+ports.bridge.dir() -> string|nil          -- modSettings/FS25_Taca/bridge/; the companion creates it
 ports.bridge.readSession() -> { id, beat, protocol }|nil     -- the companion's session.xml
 ports.bridge.readCommand() -> { id, req, name, source, args = { { key, type, value } } }|nil
                                          -- attribute strings; the file is deleted once read

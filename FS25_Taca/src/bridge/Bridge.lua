@@ -31,7 +31,12 @@ local function argValue(arg)
     if arg.type == "s" then
         return arg.value
     elseif arg.type == "n" then
-        return tonumber(arg.value)
+        -- "nan", "inf" and "1e999" all parse; none is a number a command can use.
+        local number = tonumber(arg.value)
+        if number ~= nil and number == number and math.abs(number) ~= math.huge then
+            return number
+        end
+        return nil
     elseif arg.type == "b" and (arg.value == "true" or arg.value == "false") then
         return arg.value == "true"
     end
@@ -320,6 +325,12 @@ local function sendState(self, state, nowMs)
     self.port.writeFile(Bridge.STATE_FILE, Taca.Json.encode(frame))
 end
 
+-- BRG-5: each step is guarded on its own, so a file or a pipe that misbehaves costs that
+-- step and one log line while the other steps carry on.
+local function step(self, name, fn, ...)
+    Taca.Safe.call("bridge." .. name, fn, self, ...)
+end
+
 -- Called with the state on every tick, also while the game is paused.
 function Bridge:update(state)
     local nowMs = state.nowMs
@@ -328,22 +339,22 @@ function Bridge:update(state)
         self.startMs = nowMs
     end
     if isDue(self, "session", nowMs) then
-        checkSession(self, nowMs)
+        step(self, "session", checkSession, nowMs)
     end
     if not self.present then
         return
     end
     if not self.pipeOpen and isDue(self, "pipe", nowMs) then
-        openPipe(self)
+        step(self, "pipe", openPipe)
     end
     if isDue(self, "command", nowMs) then
-        pollCommand(self)
+        step(self, "command", pollCommand)
     end
     if Taca.Strings.language() ~= self.language then
-        sendCommands(self)
+        step(self, "commands", sendCommands)
     end
     if isDue(self, "state", nowMs) then
-        sendState(self, state, nowMs)
+        step(self, "state", sendState, state, nowMs)
     end
 end
 

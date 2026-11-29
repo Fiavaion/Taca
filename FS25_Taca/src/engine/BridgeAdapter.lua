@@ -31,8 +31,9 @@ function BridgeAdapter.new(engine, deps)
 
     local bridge = {}
 
-    -- The folder, created on first use, with a trailing slash. Nil when the profile path
-    -- is unknown.
+    -- The folder, with a trailing slash. Nil when the profile path is unknown. The
+    -- companion creates it: the mod writes there only once a companion is present
+    -- (PROTOCOL.md §3), and by then its session file is already in the folder.
     function bridge.dir()
         if folder == nil then
             local settings = engine:settingsDir()
@@ -40,7 +41,6 @@ function BridgeAdapter.new(engine, deps)
                 return nil
             end
             folder = settings .. "bridge/"
-            engine:ensureFolder(folder)
         end
         return folder
     end
@@ -198,11 +198,10 @@ function BridgeAdapter.new(engine, deps)
         if not ok or handle == nil then
             return false, "failed"
         end
-        local wrote = Taca.Safe.call("bridge.file.write", function()
-            handle:write(text)
-            handle:close()
-        end)
-        if not wrote then
+        -- closed on its own, so a write that throws does not leave the file open
+        local wrote = Taca.Safe.call("bridge.file.write", handle.write, handle, text)
+        local closed = Taca.Safe.call("bridge.file.close", handle.close, handle)
+        if not (wrote and closed) then
             return false, "failed"
         end
         return true
