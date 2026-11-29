@@ -63,7 +63,15 @@ def test_heartbeat_thread_beats_and_clean_stop_deletes_file(tmp_path):
     session.start()
     path = tmp_path / "session.xml"
     assert path.exists()
-    assert wait_until(lambda: int(read_session(path)["beat"]) >= 3)
+
+    def beat():
+        # Windows refuses a read at the moment the heartbeat renames over the file.
+        try:
+            return int(read_session(path)["beat"])
+        except (OSError, ET.ParseError):
+            return -1
+
+    assert wait_until(lambda: beat() >= 3)
     session.stop()
     assert not path.exists()
 

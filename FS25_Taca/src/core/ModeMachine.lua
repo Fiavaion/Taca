@@ -12,6 +12,7 @@ local OVERLAYS = {
     resume = true,
     settings = true,
     actions = true,
+    choice = true,
 }
 
 function ModeMachine.new(options)

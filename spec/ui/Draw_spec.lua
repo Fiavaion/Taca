@@ -46,10 +46,11 @@ describe("Draw", function()
         end)
 
         it("never cuts in the middle of a character of more than one byte", function()
-            -- each "ó" is two bytes, and the stand-in measures 10 px a byte at this size
-            assert.equals("ó...", painter:fitText("óóóó", 20, 65))
-            assert.equals("aó...", painter:fitText("aóóó", 20, 65))
-            assert.equals("...", painter:fitText("óó", 20, 35))
+            -- each "ó" is two bytes; the stand-in measures 10 px a character at this size
+            assert.equals("óó...", painter:fitText("óóóóóóóó", 20, 55))
+            assert.equals("aó...", painter:fitText("aóóóóóóó", 20, 55))
+            assert.equals("...", painter:fitText("óóóóó", 20, 35))
+            assert.equals("óóóó", painter:fitText("óóóó", 20, 40))
         end)
 
         it("gives only the ellipsis when nothing fits", function()

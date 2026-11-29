@@ -101,5 +101,65 @@ These follow from the evidence but change something the PRD says or leaves open.
     little, it is one table in `Speech.lua`.
 18. **Speech needs the companion program and the "Speak aloud" setting.** With either
     missing, the two speech commands are dimmed and answer "Turned off".
-19. **"Listen" (voice commands) is in its place on the "All actions" screen, dimmed**, until
-    the voice milestone is built.
+19. **"Listen" has no default button.** Like "Read this" and "Say again" it is an action
+    the player binds in the game's controls menu (`TACA_LISTEN`), and it is on the "All
+    actions" screen. It is dimmed, with "Turned off", unless the "Voice commands" setting is
+    on and the companion is running. Which button it should be is the owner's choice (S11).
+20. **What can be said is the English words on the buttons.** Every command's first phrase
+    is its English button label, with one or two natural variants. Commands that flip a state (lights,
+    engine, lower tool) have no "on" or "off" phrase, because a voice command carries no
+    argument in protocol 1: "lights" switches them, whichever way they are. Commands that
+    need a choice (enter a named vehicle, stop one worker) cannot be spoken; they stay on
+    their screens.
+21. **An unsure match never runs.** The companion sends a command to run only for a confident
+    match; otherwise the mod shows the two best as large buttons, or says it did not catch
+    that. A word that could be a short form of another command ("lower", which is close to
+    "slower" and part of "lower tool") is always offered, never run. The thresholds are in the companion (`README.md` there) and are a first guess to be
+    tuned against the twenty-command check.
+22. **Voice commands are spoken in English, also when the screens are in Irish.** The hub
+    passes the language straight to its recogniser, and the recogniser library on this PC
+    (faster-whisper) has no Irish among its 100 languages, so asking for Irish would fail
+    every time. With Irish chosen the buttons therefore read in Irish and are said in
+    English. Spoken notices are a separate matter: they are sent in Irish, and whether
+    Windows has a voice that can read Irish depends on what is installed and has not been
+    tried.
+23. **Irish strings were written without a native speaker.** Every string has an Irish label
+    and spoken form and the specs check that none is missing or too long for its button, but
+    the wording needs review by a fluent speaker before the Irish option is offered to the
+    player.
+24. **Clips are off unless switched on** ("Keep voice clips", off by default). When on, the
+    companion keeps the recording of a command only after it was confirmed: a confident
+    match that ran, or a click in the picker. The clips are written as the sample part of
+    the speech project's dataset bundle. The bundle's header describes the speaker, which
+    this project never records, so that header is added in the speech project when the clips
+    are imported. The clips are 16 kHz; the speech project's own recordings are 24 kHz, and
+    whether every training path resamples has not been checked.
+25. **AutoDrive drives do not appear in "Working now".** Courseplay registers its jobs with
+    the game's worker system, so they are listed (as "{vehicle}: working"). The AutoDrive
+    version read for this project drives outside that system and registers no job type, so
+    there is nothing for Taca to list (CMP-2 covers jobs "when they register as AI jobs").
+
+## M6: what still needs a person
+
+Besides the PRD §8 list for M6 (twenty commands, frame rate with the hub active, switching
+to Irish in a running game):
+
+- **The GIANTS TestRunner** needs a GDN account and the tool from GIANTS; it has not been run.
+  `tools\pack.ps1` builds the ZIP it checks.
+- **The speech hub** must be running on `127.0.0.1:8231` for voice commands; without it the
+  companion answers "voice is not working". Nothing here has spoken to a real hub: the
+  companion's tests use a stand-in.
+- **The microphone recording** uses the Windows sound interface directly. One test opens the
+  real microphone for under half a second and cancels; everything else (when speech starts
+  and ends) was tested with made-up sound. The loudness that counts as speech and the one
+  second of quiet that ends a recording are first guesses for the player's own microphone
+  and speech. Whether the microphone opens while the game is using the sound devices has not
+  been tried.
+- **The first voice command after the hub starts** may be too slow, because the hub loads
+  its model on the first request; the answer has to come within about 4.5 seconds of the end
+  of a long recording. The player is told to try again.
+- **A notice being spoken when "Listen" is pressed** is allowed to finish, so its last words
+  may be recorded along with the command. If that spoils recognition in practice, the
+  companion should cut the line off instead.
+- **The match thresholds** (run at 0.9 with a clear lead, offer two from 0.6) are first
+  guesses; the twenty-command check is what tunes them.

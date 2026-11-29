@@ -1,7 +1,8 @@
 """What the companion does with the frames the mod sends (PROTOCOL section 4).
 
 Frames arrive from two places: lines on the pipe, and the state.json file. Both end in
-handle_frame. Events are handled once, by their seq, whichever way they arrive.
+handle_frame. Events are handled once, by their seq, whichever way they arrive: `say` goes
+to the speaker, `listen`, `confirmed` and `ack` to the voice session.
 """
 
 import json
@@ -16,6 +17,7 @@ log = logging.getLogger("taca_companion")
 
 PRESENT_SECONDS = 6.0
 PIPE_QUIET_SECONDS = 1.5
+VOICE_EVENTS = ("listen", "confirmed", "ack")
 
 
 def _is_number(value):
@@ -31,11 +33,14 @@ def _same_dir(a, b):
 
 
 class Bridge:
-    def __init__(self, speaker, directory, clock=time.monotonic):
+    def __init__(self, speaker, voice, directory, clock=time.monotonic, wall=time.time):
         self._speaker = speaker
+        self._voice = voice
         self._dir = str(directory)
         self._state_path = directory / "state.json"
         self._clock = clock
+        self._wall = wall
+        self._start_mtime = self._mtime()
         self._lock = threading.Lock()
         self._last_file = None
         self._last_pipe_frame = None
@@ -70,6 +75,10 @@ class Bridge:
         """Use the file only while the pipe is quiet, so the two never give frames out of order."""
         if self._last_pipe_frame is not None and self._clock() - self._last_pipe_frame < PIPE_QUIET_SECONDS:
             return
+        # A file left by an earlier game, or one the mod stopped writing, is not the mod running.
+        mtime = self._mtime()
+        if mtime is None or mtime == self._start_mtime or self._wall() - mtime / 1e9 > PRESENT_SECONDS:
+            return
         try:
             with open(self._state_path, "rb") as handle:
                 raw = handle.read()
@@ -86,10 +95,15 @@ class Bridge:
         self._last_file = raw
         self._handle_frame(frame, "file")
 
+    def _mtime(self):
+        try:
+            return os.stat(self._state_path).st_mtime_ns
+        except OSError:
+            return None
+
     def _check_present(self):
         if self._connected and self._clock() - self._last_frame > PRESENT_SECONDS:
             self._connected = False
-            self._last_seq = None
             log.info("the mod has gone away")
 
     def _handle_frame(self, frame, source):
@@ -113,10 +127,13 @@ class Bridge:
         event = frame.get("event")
         if event == "state":
             self._on_state(frame)
+        elif event == "commands":
+            self._voice.on_commands(frame)
         elif event != "hello":
             self._take_event(frame)
 
     def _on_state(self, frame):
+        self._voice.on_state(frame)
         settings = frame.get("settings")
         if isinstance(settings, dict):
             rate, volume = settings.get("ratePct"), settings.get("volumePct")
@@ -146,7 +163,10 @@ class Bridge:
         if not _is_int(seq) or self._last_seq is None or seq <= self._last_seq:
             return
         self._last_seq = seq
-        if event.get("event") != "say":
+        kind = event.get("event")
+        if kind in VOICE_EVENTS:
+            self._voice.on_event(event)
+        if kind != "say":
             return
         text = event.get("speak")
         if isinstance(text, str) and text.strip():

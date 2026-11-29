@@ -48,6 +48,10 @@ function HintBar:onResult(result)
     if result.ok or result.reason == "too_soon" or result.source == "sequence" then
         return
     end
+    -- The answer to a voice recording is told by the voice module itself (bridge/Voice.lua).
+    if result.id == "voice.heard" then
+        return
+    end
     self:show({
         stringId = Taca.Reasons.stringId(result.reason),
         icon = Taca.Theme.STATE_MARKS.disabled,

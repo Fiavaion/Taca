@@ -10,5 +10,6 @@
         <text name="input_TACA_SLOWER" text="Taca: slower"/>
         <text name="input_TACA_READ" text="Taca: read this aloud"/>
         <text name="input_TACA_AGAIN" text="Taca: say again"/>
+        <text name="input_TACA_LISTEN" text="Taca: listen for a voice command"/>
     </texts>
 </l10n>

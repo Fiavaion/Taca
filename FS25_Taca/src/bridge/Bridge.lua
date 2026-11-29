@@ -145,6 +145,15 @@ local function closePipe(self)
     end
 end
 
+-- What can be said for a command, as a JSON array (empty for a command voice cannot run).
+local function phrasesOf(id)
+    local list = Taca.Json.array()
+    for index, phrase in ipairs(Taca.Phrases.of(id)) do
+        list[index] = phrase
+    end
+    return list
+end
+
 -- The whole registry in the current language. Sent rarely: what can run *now* is `state.can`.
 local function sendCommands(self)
     local items = Taca.Json.array()
@@ -154,10 +163,16 @@ local function sendCommands(self)
             label = Taca.Strings.label(def.string),
             speak = Taca.Strings.speak(def.string),
             icon = def.icon,
+            phrases = phrasesOf(def.id),
         }
     end
     self.language = Taca.Strings.language()
-    local frame = { event = "commands", language = self.language, items = items }
+    local frame = {
+        event = "commands",
+        language = self.language,
+        voiceLanguage = Taca.Phrases.LANGUAGE,
+        items = items,
+    }
     send(self, frame)
     self.port.writeFile(Bridge.COMMANDS_FILE, Taca.Json.encode(frame))
 end
@@ -306,7 +321,7 @@ local function sendState(self, state, nowMs)
         overlay = state.overlay,
         paused = state.paused,
         board = services.boardCounts(),
-        listening = false,
+        listening = services.voice:isListening(),
         can = canRunNow(self, state),
         seq = self.seq,
         recent = recentEvents(self),

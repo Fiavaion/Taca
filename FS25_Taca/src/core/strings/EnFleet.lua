@@ -2,7 +2,8 @@
 -- Labels are at most 4 words (D12).
 
 Taca.Strings.add("en", {
-    -- nickname words
+    -- nickname words, and the order they are read in
+    ["nick.order"] = { label = "{first} {second}", speak = "{first} {second}" },
     ["nick.first.1"] = { label = "Big", speak = "Big" },
     ["nick.first.2"] = { label = "Little", speak = "Little" },
     ["nick.first.3"] = { label = "Red", speak = "Red" },

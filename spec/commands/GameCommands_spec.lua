@@ -186,10 +186,46 @@ describe("GameCommands", function()
             end
             expectFail("nothing_said", h.run("speech.again"))
         end)
+    end)
 
-        it("keep Listen in its place, turned off, whatever the speech setting", function()
+    describe("voice commands (SPK-4)", function()
+        it("are turned off while voice is off, whatever the speech setting", function()
             h.services.speech.on = true
             expectFail("disabled", h.run("voice.listen"))
+            expectFail("disabled", h.run("voice.heard", { status = "none" }))
         end)
+
+        it("Listen toggles the listener with the time of the press", function()
+            local voice = h.services.voice
+            voice.on = true
+            local at
+            voice.toggle = function(self, nowMs)
+                assert.equals(voice, self)
+                at = nowMs
+                return true
+            end
+            h.world.nowMs = 4200
+            assert.is_true(h.run("voice.listen").ok)
+            assert.equals(4200, at)
+        end)
+
+        it(
+            "the answer is handed to the listener with its arguments, and its reason passed on",
+            function()
+                local voice = h.services.voice
+                voice.on = true
+                local got
+                voice.heard = function(_, args, state)
+                    got = { args = args, context = state.context }
+                    return false, "timeout"
+                end
+                expectFail(
+                    "timeout",
+                    h.run("voice.heard", { status = "run", first = "game.pause" })
+                )
+                assert.same({ status = "run", first = "game.pause" }, got.args)
+                assert.equals("foot", got.context)
+            end
+        )
     end)
 end)

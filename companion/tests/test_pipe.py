@@ -111,3 +111,35 @@ def test_second_server_on_the_same_name_reports_failure():
         assert PipeServer(name, lambda line: None).start() is False
     finally:
         first.stop()
+
+
+def test_a_blocked_handler_does_not_stop_the_pipe_being_drained(server):
+    import threading
+
+    name = pipe_name()
+    release = threading.Event()
+    lines = []
+
+    def stuck(line):
+        release.wait(10)  # a handler waiting on a lock, or on a frozen console
+        lines.append(line)
+
+    server(name, stuck)
+    frame = b'{"event":"state","pad":"' + b"x" * 1000 + b'"}\n'
+    count = 2000  # 2 MB, far beyond the 64 KB pipe buffer
+    written = threading.Event()
+
+    def mod():
+        with open_client(name) as client:
+            for _ in range(count):
+                client.write(frame)
+                client.flush()
+        written.set()
+
+    writer = threading.Thread(target=mod, daemon=True)
+    writer.start()
+    try:
+        assert written.wait(5), "the writer was blocked: the pipe was not drained"
+    finally:
+        release.set()
+    assert wait_until(lambda: len(lines) == count, 10)

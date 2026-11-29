@@ -30,6 +30,7 @@ Single-player. Free and open source under the MIT licence.]]></en>
         <action name="TACA_SLOWER"/>
         <action name="TACA_READ"/>
         <action name="TACA_AGAIN"/>
+        <action name="TACA_LISTEN"/>
     </actions>
 
     <!-- Single buttons only (CTL-10), and all on the mouse, so the default set needs one

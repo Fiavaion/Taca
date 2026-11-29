@@ -131,7 +131,7 @@ describe("GameAdapter", function()
         assert.equals("0.1.0.0", info.modVersion)
         assert.is_nil(info.gameVersion)
         assert.same({ "PlayerInputComponent.registerGlobalPlayerActionEvents" }, info.hooks)
-        assert.equals(9, #info.actions)
+        assert.equals(10, #info.actions)
         assert.same({}, info.specializations)
         info.actions[1] = "changed"
         assert.are_not.equal("changed", engine.registered.actions[1])

@@ -1,5 +1,7 @@
 import json
 import logging
+import os
+import time
 
 import pytest
 
@@ -17,8 +19,8 @@ def state(seq, up=1000, recent=(), protocol=1, **extra):
 
 
 @pytest.fixture
-def bridge(tmp_path, speaker, clock):
-    return Bridge(speaker, tmp_path, clock.now)
+def bridge(tmp_path, speaker, voice, clock):
+    return Bridge(speaker, voice, tmp_path, clock.now)
 
 
 def pipe(bridge, frame):
@@ -168,16 +170,32 @@ def test_file_is_ignored_while_the_pipe_is_active(bridge, speaker, clock, tmp_pa
     assert spoken(speaker) == ["live"]
 
 
-def test_mod_going_away_and_returning_logs_and_starts_afresh(bridge, speaker, clock, caplog):
+def test_mod_going_away_and_returning_logs_it(bridge, speaker, clock, caplog):
     caplog.set_level(logging.INFO)
     pipe(bridge, state(1))
     clock.advance(7)
     bridge.poll()
-    pipe(bridge, state(5, up=1000, recent=[say(4, "stale"), say(5, "stale")]))
-    assert speaker.said == []
+    pipe(bridge, state(1))
     messages = [r.getMessage() for r in caplog.records]
     assert sum("connected" in m for m in messages) == 2
     assert sum("gone away" in m for m in messages) == 1
+
+
+def test_a_long_stall_of_the_game_does_not_lose_or_replay_events(bridge, speaker, clock):
+    pipe(bridge, state(3, up=1000, recent=[say(3, "before")]))
+    clock.advance(8)  # the game's main thread was busy, for example saving
+    bridge.poll()
+    pipe(bridge, say(4, "first after the stall"))
+    pipe(bridge, state(5, up=9000, recent=[say(3, "before"), say(4, "first after the stall"), say(5, "next")]))
+    assert spoken(speaker) == ["first after the stall", "next"]
+
+
+def test_the_mod_restarting_after_going_away_starts_afresh(bridge, speaker, clock):
+    pipe(bridge, state(30, up=90000))
+    clock.advance(20)
+    bridge.poll()
+    pipe(bridge, state(5, up=1000, recent=[say(4, "old"), say(5, "old")]))
+    assert speaker.said == []
 
 
 def test_bridge_folder_reported_by_mod_is_logged_when_different(bridge, speaker, tmp_path, caplog):
@@ -193,3 +211,35 @@ def test_spoken_text_is_not_logged_at_info(bridge, speaker, caplog):
     pipe(bridge, state(1))
     pipe(bridge, state(2, recent=[say(2, "secret words")]))
     assert "secret words" not in caplog.text
+
+
+def test_a_state_file_left_from_an_earlier_game_is_ignored(tmp_path, speaker, voice, clock, caplog):
+    caplog.set_level(logging.INFO)
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps(state(1)))
+    bridge = Bridge(speaker, voice, tmp_path, clock.now)
+    bridge.poll()
+    assert "connected" not in caplog.text and voice.states == []
+    path.write_text(json.dumps(state(2, recent=[say(2, "old")])))
+    old = time.time() - 60
+    os.utime(path, (old, old))
+    bridge.poll()
+    assert "connected" not in caplog.text and voice.states == [] and speaker.said == []
+    path.write_text(json.dumps(state(3, recent=[say(3, "now")])))
+    bridge.poll()
+    assert "connected" in caplog.text
+    path.write_text(json.dumps(state(4, recent=[say(4, "live")])))
+    bridge.poll()
+    assert spoken(speaker) == ["live"]
+
+
+def test_voice_events_state_and_commands_reach_the_voice_session(bridge, voice, speaker):
+    pipe(bridge, state(1, settings={"voice": True}))
+    pipe(bridge, {"event": "commands", "language": "en", "items": []})
+    pipe(bridge, {"event": "listen", "seq": 2, "on": True})
+    pipe(bridge, state(4, recent=[{"event": "listen", "seq": 2, "on": True}, {"event": "ack", "seq": 3, "req": "r1", "ok": True},
+                                  {"event": "confirmed", "seq": 4, "command": "a.b"}]))
+    pipe(bridge, {"event": "listen", "seq": 4, "on": False})
+    assert [e["seq"] for e in voice.events] == [2, 3, 4]
+    assert len(voice.commands) == 1 and len(voice.states) == 2
+    assert speaker.said == []

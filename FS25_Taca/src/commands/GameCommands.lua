@@ -1,5 +1,5 @@
--- Game-wide commands (PRD §4.1 "Game"), the overlays (ACT-1, BRD-1) and the speech commands
--- (SPK-2, SPK-3).
+-- Game-wide commands (PRD §4.1 "Game"), the overlays (ACT-1, BRD-1), the speech commands
+-- (SPK-2, SPK-3) and the voice commands (SPK-4, SPK-5).
 
 local GameCommands = {}
 
@@ -147,19 +147,37 @@ function GameCommands.register(reg, services)
     speech(reg, services, "speech.again", "speech_again", "again")
     speech(reg, services, "speech.read", "speech_read", "read")
 
-    -- Voice commands need the listener in the companion program, which this build does not
-    -- have: the command keeps its place and answers "disabled".
-    local function noListener()
-        return false, "disabled"
+    -- Voice needs its own setting and a running companion program.
+    local function voiceOn()
+        if not services.voice:enabled() then
+            return false, "disabled"
+        end
+        return true
     end
+    -- SPK-4: one press starts listening, another cancels. A toggle, never a hold.
     reg:register({
         id = "voice.listen",
         group = "speech",
         icon = "voice_listen",
         string = "cmd.voice.listen",
         context = "any",
-        canRun = noListener,
-        run = noListener,
+        canRun = voiceOn,
+        run = function(state)
+            return services.voice:toggle(state.nowMs)
+        end,
+    })
+    -- The companion's answer to one recording (docs/PROTOCOL.md §6): args.status is "run",
+    -- "choose", "none" or "error", with args.first, args.second and args.heard.
+    reg:register({
+        id = "voice.heard",
+        group = "speech",
+        icon = "voice_listen",
+        string = "cmd.voice.heard",
+        context = "any",
+        canRun = voiceOn,
+        run = function(state, args)
+            return services.voice:heard(args, state)
+        end,
     })
 end
 

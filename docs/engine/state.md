@@ -47,6 +47,13 @@ Cross-cutting pitfalls found while reading:
 - Evidence: LSI/ai/AISystem.lua:441; LUADOC/AI/AISystem.md (same body)
 - Notes: A stopped job stays in this array until the next `AISystem:update`: `removeJob` only queues it in `jobsToRemove` (LSI/ai/AISystem.lua:423, 378-388). Filter with `job.isRunning == true` (set false in `AIJob:stop`, LSI/ai/jobs/AIJob.lua:277-280).
 
+### Jobs started by other mods (CMP-2)
+- Signature: none of Taca's own; the same `aiSystem:getActiveJobs()` list
+- Returns: a job of a mod-registered type is in the list like any other, with a `jobTypeIndex` that no base `AIJobType` name maps to
+- Status: PARTIAL
+- Evidence: LSI/ai/AIJobTypeManager.lua:53-75 (`registerJobType` gives the next free index), :103 (`createJob` sets `job.jobTypeIndex`); courseplay/Courseplay.lua:102 and courseplay/scripts/ai/jobs/CpAIJob.lua:519-521 (Courseplay registers its job classes); courseplay/scripts/gui/pages/CpCourseGeneratorFrame.lua:1114-1117 and courseplay/scripts/specializations/CpAIBaleFinder.lua:152 (started with the game's own `AIJobStartRequestEvent`). AutoDrive: no `registerJobType` anywhere in autoDrive/ (it only creates a base FIELDWORK job, autoDrive/scripts/Specialization.lua:1518)
+- Notes: Taca names the base types and shows every other job as "other" ("{vehicle}: working"), so Courseplay jobs are listed with no Courseplay-specific code. AutoDrive drives are not AI jobs and are not listed. In-game check: with Courseplay installed, start a Courseplay field job and open the Farm Board; the vehicle is under "Working now".
+
 ### AISystem:getNumActiveJobs
 - Signature: `aiSystem:getNumActiveJobs()`
 - Returns: integer `#self.activeJobs` (includes jobs queued for removal)

@@ -70,6 +70,23 @@ describe("AiAdapter", function()
             assert.same({ "deliver", "conveyor", "other" }, kinds)
         end)
 
+        -- Courseplay registers its job classes with the game's job type manager and starts
+        -- them with the game's own start event, so they sit in the same list with a type
+        -- index the base game has no name for.
+        it("lists a job of a type another mod registered, with its vehicle (CMP-2)", function()
+            local registered = world:startJob({ vehicle = tractor("cp1", "Fendt 942 Vario") })
+            registered.jobTypeIndex = 40
+            local untyped = world:startJob({ vehicle = tractor("cp2") })
+            untyped.jobTypeIndex = nil
+            local jobs = ai.activeJobs()
+            assert.equals(2, #jobs)
+            assert.equals("other", jobs[1].kind)
+            assert.equals("cp1", jobs[1].vehicleId)
+            assert.equals("Fendt 942 Vario", jobs[1].vehicleName)
+            assert.equals("other", jobs[2].kind)
+            assert.equals("cp2", jobs[2].vehicleId)
+        end)
+
         it("leaves out other farms' jobs and a stopped job the game has not removed yet", function()
             world:startJob({ vehicle = tractor("mine") })
             world:startJob({ vehicle = tractor("theirs"), farmId = 2 })

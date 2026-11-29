@@ -36,10 +36,18 @@ describe("InputAdapter", function()
                 Shell.press(entry.action)
                 expected[#expected + 1] = entry.input
             end
-            assert.same(
-                { "look", "wheel", "tool", "board", "stop", "faster", "slower", "read", "again" },
-                expected
-            )
+            assert.same({
+                "look",
+                "wheel",
+                "tool",
+                "board",
+                "stop",
+                "faster",
+                "slower",
+                "read",
+                "again",
+                "listen",
+            }, expected)
             assert.same(expected, received)
         end)
 
@@ -73,7 +81,7 @@ describe("InputAdapter", function()
             lifecycle.start()
             Shell.rebuild(nil)
             Shell.rebuild(Shell.VEHICLE_CONTEXT)
-            assert.equals(9, #engine.registered.actions)
+            assert.equals(10, #engine.registered.actions)
             assert.truthy(Taca.Util.indexOf(engine.registered.actions, "TACA_BOARD"))
         end)
 
@@ -84,7 +92,7 @@ describe("InputAdapter", function()
             Shell.rebuild(nil)
             Shell.rebuild(Shell.VEHICLE_CONTEXT)
             assert.is_nil(Taca.Util.indexOf(engine.registered.actions, "TACA_TOOL"))
-            assert.equals(8, #engine.registered.actions)
+            assert.equals(9, #engine.registered.actions)
             assert.equals(1, #lines)
             assert.truthy(lines[1]:find("TACA_TOOL", 1, true))
         end)

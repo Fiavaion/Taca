@@ -171,12 +171,15 @@ end
 function FleetModel:displayName(card)
     local stored = type(card) == "table" and self.tags[card.id] or nil
     if stored ~= nil and stored.nickSecond ~= nil then
-        local words = {}
-        if stored.nickFirst > 0 then
-            words[#words + 1] = Taca.Strings.label("nick.first." .. stored.nickFirst)
+        local second = Taca.Strings.label("nick.second." .. stored.nickSecond)
+        if stored.nickFirst == 0 then
+            return second
         end
-        words[#words + 1] = Taca.Strings.label("nick.second." .. stored.nickSecond)
-        return table.concat(words, " ")
+        -- The order of the two words belongs to the language ("Big Tractor", "Tarracóir Mór").
+        return Taca.Strings.label("nick.order", {
+            first = Taca.Strings.label("nick.first." .. stored.nickFirst),
+            second = second,
+        })
     end
     local name = type(card) == "table" and card.name or nil
     return Taca.Util.shortName(type(name) == "string" and name or "", NAME_WORDS)

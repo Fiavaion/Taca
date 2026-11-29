@@ -10,6 +10,7 @@
 | ID | Item | Deferred | Est. cost to fix | Impact | Critical path? |
 |----|------|----------|------------------|--------|----------------|
 | TD-001 | `docs/RESEARCH.md` needs a pass against PRD D17 before the repo is made public: §1 gives an age band for the primary user, §7.2 names a private repository and describes his hardware and speech model. | 2026-11-28 | 30 min | None while the repo is private; blocks going public | No |
+| TD-002 | No CI. PRD §8 asks for "CI green" on every milestone, and `.github/` may not be created without the owner's approval. Until it exists the gate is `tools\check.ps1` run by hand on the dev PC; its result is recorded with the commit it ran on. The workflow would run the same four steps (StyLua, Luau syntax, `busted`, the companion's `pytest`) on every push. | 2026-11-29 | 1–2 h once approved | A push that breaks the gate is not caught until someone runs the script. No milestone can be called accepted without it. | Yes, for acceptance; not for building |
 
 ## Deferral decision (fill in before accepting any deferral)
 

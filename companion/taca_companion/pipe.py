@@ -3,10 +3,16 @@
 The mod connects as a write-only client, so the pipe is inbound and in byte mode. Every
 blocking call is overlapped and waits in short slices, so stop() never hangs on a client
 that is silent or absent.
+
+The mod's write waits until the companion reads, on the game's main thread. So the reader
+thread only reads, cuts lines and puts them on an unbounded queue: no lock, no logging, no
+parsing. A second thread takes them from the queue and hands them on, so a slow or stuck
+handler can never stop the pipe being drained.
 """
 
 import ctypes
 import logging
+import queue
 import threading
 from ctypes import wintypes
 
@@ -24,6 +30,7 @@ WAIT_OBJECT_0 = 0
 WAIT_SLICE_MS = 200
 CANCEL_WAIT_MS = 1000
 BUFFER_BYTES = 65536
+JOIN_SECONDS = 3.0
 
 
 class _Overlapped(ctypes.Structure):
@@ -70,7 +77,9 @@ class PipeServer:
         self._on_line = on_line
         self._k = _load_kernel32()
         self._stop = threading.Event()
+        self._lines = queue.SimpleQueue()
         self._thread = threading.Thread(target=self._run, name="pipe", daemon=True)
+        self._worker = threading.Thread(target=self._deliver, name="pipe-lines", daemon=True)
         self._pipe = None
         self._event = None
         self._buffer = ctypes.create_string_buffer(BUFFER_BYTES)
@@ -93,6 +102,7 @@ class PipeServer:
             return False
         self._pipe = pipe
         self._event = k.CreateEventW(None, True, False, None)
+        self._worker.start()
         self._thread.start()
         return True
 
@@ -101,8 +111,18 @@ class PipeServer:
         if self._pipe is None:
             return
         self._thread.join()
+        self._lines.put(None)
+        self._worker.join(JOIN_SECONDS)
         self._k.CloseHandle(self._event)
         self._k.CloseHandle(self._pipe)
+
+    def _deliver(self):
+        """Hand each queued line to on_line, until stop() queues None."""
+        while (line := self._lines.get()) is not None:
+            try:
+                self._on_line(line)
+            except Exception as exc:  # one bad line must not stop the others
+                log.warning("bad line skipped: %s", exc)
 
     def _overlapped(self):
         self._k.ResetEvent(self._event)
@@ -157,15 +177,10 @@ class PipeServer:
             if not data:
                 return
             for line in splitter.feed(data):
-                try:
-                    self._on_line(line)
-                except Exception as exc:  # one bad line must not end the connection
-                    log.warning("bad line skipped: %s", exc)
+                self._lines.put(line)
 
     def _run(self):
         while not self._stop.is_set():
             if self._connect():
-                log.debug("pipe client connected")
                 self._serve()
-                log.debug("pipe client gone")
                 self._k.DisconnectNamedPipe(self._pipe)

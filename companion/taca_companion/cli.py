@@ -8,17 +8,28 @@ from pathlib import Path
 
 from . import PIPE_NAME, PROTOCOL, __version__
 from .bridge import Bridge
+from .clips import ClipStore
 from .commands import CommandWriter, parse_arg, wait_for_ack
 from .fsutil import read_json_file
+from .hub import DEFAULT_PORT, HubClient
 from .paths import default_bridge_dir
 from .periodic import Periodic
 from .pipe import PipeServer
+from .recorder import WinmmRecorder
 from .session import Session
 from .speech import PowerShellBackend, Speaker
+from .voice import VoiceSession
 
 log = logging.getLogger("taca_companion")
 
 POLL_SECONDS = 0.25
+
+
+def _port(text):
+    port = int(text)
+    if not 0 < port < 65536:
+        raise argparse.ArgumentTypeError("a port is a number from 1 to 65535")
+    return port
 
 
 def _parser():
@@ -27,7 +38,9 @@ def _parser():
     common.add_argument("-v", "--verbose", action="store_true", help="also log details, including the spoken text")
     parser = argparse.ArgumentParser(prog="taca_companion", description="Speaks what the Taca mod sends.")
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("run", parents=[common], help="run the companion (the default)")
+    run_parser = sub.add_parser("run", parents=[common], help="run the companion (the default)")
+    run_parser.add_argument("--hub-port", type=_port, default=DEFAULT_PORT,
+                            help=f"the port of the speech hub on 127.0.0.1 (default {DEFAULT_PORT})")
     send = sub.add_parser("send", parents=[common], help="send one command to the mod and print its answer")
     send.add_argument("command", help="a command id, for example vehicle.lights")
     send.add_argument("args", nargs="*", help="key=value; true/false are booleans, numbers are numbers")
@@ -42,11 +55,19 @@ def _setup_logging(verbose):
     )
 
 
-def run(directory, stop, backend=None, pipe_name=PIPE_NAME):
+def run(directory, stop, backend=None, pipe_name=PIPE_NAME, hub_port=DEFAULT_PORT, recorder=None):
     """Run until stop is set or Ctrl+C. Whatever ends it, the session file is removed."""
     directory.mkdir(parents=True, exist_ok=True)
     speaker = Speaker(backend or PowerShellBackend())
-    bridge = Bridge(speaker, directory)
+    voice = VoiceSession(
+        recorder or WinmmRecorder(),
+        HubClient(hub_port),
+        CommandWriter(directory),
+        speaker,
+        ClipStore(directory.parent / "clips"),
+        directory / "commands.json",
+    )
+    bridge = Bridge(speaker, voice, directory)
     session = Session(directory)
     pipe = PipeServer(pipe_name, bridge.on_pipe_line)
     poller = Periodic(bridge.poll, POLL_SECONDS, "state-file")
@@ -61,6 +82,7 @@ def run(directory, stop, backend=None, pipe_name=PIPE_NAME):
     finally:
         poller.stop()
         pipe.stop()
+        voice.stop()
         session.stop()
         speaker.stop()
         log.info("stopped")
@@ -104,7 +126,7 @@ def main(argv=None):
         except ValueError as exc:
             parser.error(str(exc))
     try:
-        run(directory, threading.Event())
+        run(directory, threading.Event(), hub_port=options.hub_port)
     except KeyboardInterrupt:
         pass
     return 0

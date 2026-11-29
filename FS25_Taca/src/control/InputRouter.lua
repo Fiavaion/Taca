@@ -7,8 +7,19 @@
 local InputRouter = {}
 InputRouter.__index = InputRouter
 
-InputRouter.INPUTS =
-    { "primary", "look", "tool", "wheel", "board", "stop", "faster", "slower", "read", "again" }
+InputRouter.INPUTS = {
+    "primary",
+    "look",
+    "tool",
+    "wheel",
+    "board",
+    "stop",
+    "faster",
+    "slower",
+    "read",
+    "again",
+    "listen",
+}
 
 local KNOWN = {}
 for index = 1, #InputRouter.INPUTS do
@@ -53,8 +64,8 @@ local function smartClick(self, state)
     return true
 end
 
--- SPK-2, SPK-3: the speech buttons mean the same in every state and under every screen.
-local SPEECH = { read = "speech.read", again = "speech.again" }
+-- SPK-2..4: the speech and voice buttons mean the same in every state and under every screen.
+local SPEECH = { read = "speech.read", again = "speech.again", listen = "voice.listen" }
 
 -- ACT-6: while an overlay is open every input belongs to Taca and none reaches the game;
 -- steering and the speed setpoint hold.

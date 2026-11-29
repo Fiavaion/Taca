@@ -83,6 +83,12 @@ function Helper.new(options)
                 return self.on
             end,
         },
+        voice = {
+            on = false,
+            enabled = function(self)
+                return self.on
+            end,
+        },
     }
     services.sequencer = Taca.Sequencer.new(reg)
     services.state = function()

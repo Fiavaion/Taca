@@ -254,11 +254,12 @@ describe("Bridge", function()
     end)
 
     describe("the commands frame", function()
-        it("lists the whole registry with label, speak and icon", function()
+        it("lists the whole registry with label, speak, icon and what can be said", function()
             farm()
             connect()
             local frame = last("commands")
             assert.equals("en", frame.language)
+            assert.equals("en", frame.voiceLanguage)
             assert.equals(#ctx.app.services.registry:list(), #frame.items)
             local stop
             for _, item in ipairs(frame.items) do
@@ -266,10 +267,13 @@ describe("Bridge", function()
                     stop = item
                 end
             end
-            assert.same(
-                { id = "vehicle.stop", label = "Stop", speak = "Stop", icon = "stop" },
-                stop
-            )
+            assert.same({
+                id = "vehicle.stop",
+                label = "Stop",
+                speak = "Stop",
+                icon = "stop",
+                phrases = { "stop", "stop the tractor", "halt" },
+            }, stop)
             assert.same(frame, fileFrame("commands.json"))
         end)
 

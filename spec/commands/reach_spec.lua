@@ -22,6 +22,7 @@ local OTHER_ROUTE = {
     ["walk.stop"] = "the Stop key; the Walk slice and the mouse wheel stop the player too",
     ["vehicle.speed.set"] = "takes a speed: used by the work sequences and by voice",
     ["worker.send"] = "has no button until spike S8 passes (BRD-10)",
+    ["voice.heard"] = "sent by the companion program: its answer to one voice recording",
 }
 
 describe("mouse reach (G3)", function()

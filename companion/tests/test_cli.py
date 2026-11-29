@@ -16,9 +16,16 @@ windows_only = pytest.mark.skipif(sys.platform != "win32", reason="named pipes a
 
 def test_main_with_no_command_means_run(monkeypatch, tmp_path):
     seen = []
-    monkeypatch.setattr(cli, "run", lambda directory, stop: seen.append(directory))
+    monkeypatch.setattr(cli, "run", lambda directory, stop, hub_port: seen.append((directory, hub_port)))
     assert cli.main(["--dir", str(tmp_path)]) == 0
-    assert seen == [tmp_path]
+    assert cli.main(["--dir", str(tmp_path), "--hub-port", "9000"]) == 0
+    assert seen == [(tmp_path, 8231), (tmp_path, 9000)]
+
+
+@pytest.mark.parametrize("port", ["0", "70000", "-1", "hub"])
+def test_main_refuses_a_hub_port_that_is_not_a_port(tmp_path, port):
+    with pytest.raises(SystemExit):
+        cli.main(["--dir", str(tmp_path), "--hub-port", port])
 
 
 def test_main_send_rejects_argument_without_equals(tmp_path):

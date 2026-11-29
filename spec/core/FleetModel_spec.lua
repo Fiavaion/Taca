@@ -246,13 +246,12 @@ describe("FleetModel", function()
         end)
 
         it("follows the language of the string table", function()
-            Taca.Strings.add("ga", {
-                ["nick.first.1"] = { label = "Mor", speak = "Mor" },
-                ["nick.second.1"] = { label = "Tarracoir", speak = "Tarracoir" },
-            })
             fleet:setTag("v1", { nickFirst = 1, nickSecond = 1 })
+            assert.equals("Big Tractor", fleet:displayName(card("v1", "Fendt")))
             Taca.Strings.setLanguage("ga")
-            assert.equals("Mor Tarracoir", fleet:displayName(card("v1", "Fendt")))
+            -- Irish puts the naming word first
+            assert.equals("Tarracóir Mór", fleet:displayName(card("v1", "Fendt")))
+            Taca.Strings.setLanguage("en")
         end)
     end)
 

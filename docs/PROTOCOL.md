@@ -6,14 +6,15 @@ How a program on the same PC talks to the Taca mod. It is written before any cli
 transport (PRD §7, M5).
 
 The bridge exists for speech. The game's Lua sandbox has no sound synthesis, no microphone
-and no sockets, so a companion program speaks Taca's text aloud and, from M6, listens for
-voice commands. The mod works the same with no companion running (BRG-5).
+and no sockets, so a companion program speaks Taca's text aloud and listens for voice
+commands. The mod works the same with no companion running (BRG-5).
 
 ## 1. Rules
 
 1. **Local only (BRG-4).** A named pipe and four files in the player's own game folder.
-   The mod contains no network code. The companion listens on no network port; from M6 it
-   makes one outgoing connection, to the speech hub on `127.0.0.1`.
+   The mod contains no network code. The companion listens on no network port; for voice
+   commands it makes one kind of outgoing connection, to the speech hub on `127.0.0.1`,
+   and refuses any other address.
 2. **No extra powers (BRG-2).** The only thing a client can ask for is a command from the
    mod's command registry, run through the same checks as a mouse click. The only state
    sent out is what the player can already see on Taca's own screens.
@@ -91,7 +92,7 @@ that gets a parse error tries again on its next poll.
 | `hello` | once each time the pipe opens | yes | — |
 | `state` | every 250 ms | yes | `state.json` |
 | `commands` | on becoming present, and when the language changes | yes | `commands.json` |
-| `say`, `ack`, `listen` | when they happen | yes | inside `state.recent` |
+| `say`, `ack`, `listen`, `confirmed` | when they happen | yes | inside `state.recent` |
 
 ### `hello`
 
@@ -132,7 +133,7 @@ that gets a parse error tries again on its next poll.
 
 ### Events and `seq`
 
-`say`, `ack` and `listen` are events. Each carries a `seq` that goes up by one per event.
+`say`, `ack`, `listen` and `confirmed` are events. Each carries a `seq` that goes up by one per event.
 Each is sent once on the pipe and then stays in `state.recent` until 16 newer ones push it
 out. A client handles an event only if its `seq` is higher than the last one it handled, so
 it does not matter whether an event arrived by the pipe, by the file, or both.
@@ -170,7 +171,7 @@ The answer to a command that carried a `req`. `reason` is one of the mod's reaso
 (`docs/ARCHITECTURE.md` §3) and `text` its words; both are absent when `ok` is true. A
 command the mod never read gets no ack: a client treats 2 s without one as "no answer".
 
-### `listen` (M6)
+### `listen`
 
 ```json
 {"event":"listen","seq":58,"on":true}
@@ -179,17 +180,34 @@ command the mod never read gets no ack: a client treats 2 s without one as "no a
 The player pressed the voice button. `on: true` starts one recording; `on: false` cancels a
 recording that has not finished. See §6.
 
+### `confirmed`
+
+```json
+{"event":"confirmed","seq":61,"command":"vehicle.lights"}
+```
+
+Which command the last recording was, now that it is certain: a `run` answer whose command
+ran, or the option the player clicked after a `choose` answer (the click is what makes it
+certain, whether or not the command then runs). It is what lets the companion label a clip
+(§6). A `run` whose command was refused, and a picker that was closed, send nothing.
+
 ### `commands`
 
 ```json
-{"event":"commands","language":"en","items":[
+{"event":"commands","language":"en","voiceLanguage":"en","items":[
   {"id":"tool.lower","label":"Lower tool","speak":"Lower the tool","icon":"tool_lower",
-   "phrases":["lower the tool","tool down","lower"]}]}
+   "phrases":["lower tool","lower the tool"]}]}
 ```
 
-The whole command registry in the current language. `phrases` are the things a player can
-say for that command (M6); a command with no phrases cannot be run by voice. The list is
-fixed for a language, which is why it is sent rarely; what can run *now* is `state.can`.
+The whole command registry, with `label` and `speak` in the current language. `phrases`
+are the things a player can say for that command: lower-case words in the language
+`voiceLanguage` names, which is the language a client asks its recogniser for. In protocol 1
+that is always English, whatever `language` is, because the hub's recogniser has no Irish.
+The first phrase is the English words on the command's button. A command with an empty
+list cannot be run by voice: that is every command that needs an argument, and the mod
+refuses one if a client names it anyway. No phrase belongs to two commands. The frame is
+sent rarely (when a companion arrives and when the language changes); what can run *now* is
+`state.can`.
 
 ## 5. Companion to mod
 
@@ -217,28 +235,48 @@ One command at a time, as a file the mod polls every 100 ms while a companion is
 The command runs through the registry exactly like a click: the same context check, the
 same repeat filter, the same refusals.
 
-## 6. Voice commands (M6)
+## 6. Voice commands
 
 1. The player presses the voice button once (`voice.listen`; a toggle, never a hold). The mod
    sets `state.listening` and sends `listen` with `on: true`.
 2. The companion records until the speaker stops (or 6 s), sends the audio to the local
-   speech hub, and matches the text against the `phrases` of the commands in `state.can`.
+   speech hub with `voiceLanguage` as the language, and matches the text against the
+   `phrases` of the commands in `state.can`.
+   It starts no new line while it records: `say` lines that arrive meanwhile wait their
+   turn. A line already being spoken is allowed to finish.
 3. It reports the result with one command, `voice.heard`:
 
    | `status` | Other args | The mod then |
    |---|---|---|
    | `run` | `first` (a command id), `heard` | runs `first` with source `voice` |
-   | `choose` | `first`, `second`, `heard` | shows the two as large icons to click (SPK-5) |
+   | `choose` | `first`, optionally `second`, `heard` | shows the one or two as large icons to click (SPK-5) |
    | `none` | `heard` (may be empty) | says it did not catch that |
-   | `error` | — | says voice is not available |
+   | `error` | — | says voice is not working |
 
-   The companion sends `run` only for a confident match, and never for a low one. The mod
-   refuses a `first` or `second` that is not in the registry or cannot run now.
+   All four arguments are strings (`type="s"`), and the command is sent with
+   `source="voice"`. The companion sends `run` only for a confident match, and never for a
+   low one, nor when what was heard could be a short form of another command. The mod
+   accepts as `first` or `second` only a command that has phrases. After `run` with a
+   command that cannot run now it says why, as it would for a click; after `choose` it
+   shows only the options that can run, and says it did not catch that when none can. An
+   answer it cannot make sense of (an unknown `status`, a `run` without a speakable
+   `first`) is refused with `failed`, and the mod says voice is not working.
 4. `voice.heard` ends the listening state. If none arrives within 12 s the mod ends it and
-   says voice is not available. Pressing the button again while listening sends `listen`
-   with `on: false`; the companion drops the recording and sends nothing.
+   says voice is not working. Pressing the button again while listening sends `listen`
+   with `on: false`; the companion drops the recording and sends nothing, and a new
+   `listen` may follow at once. The mod sends the same when "Voice commands" is switched
+   off mid-recording. A `voice.heard`
+   that arrives when the mod is not listening is refused with `timeout` and runs nothing.
+5. The ack of `voice.heard` says only that the answer was taken, not that a command ran.
+   A `confirmed` event says which command the recording was: it follows a `run` whose
+   command ran, and a click in the picker.
+6. Clips (SPK-6). Only while `state.settings.saveClips` is true, the companion keeps the
+   recording when a `confirmed` event names one of the commands it sent for that recording.
+   The label is the command id and the first phrase of that command. Nothing else is kept,
+   and nothing is kept when the setting is off.
 
-Voice commands take no arguments in protocol 1.
+Voice commands take no arguments in protocol 1. A command that flips a state (lights, the
+engine, lowering a tool) therefore has no "on" or "off" phrase.
 
 ## 7. Versions
 

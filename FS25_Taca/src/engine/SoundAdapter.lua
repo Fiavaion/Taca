@@ -4,10 +4,11 @@
 local SoundAdapter = {}
 
 -- Taca cue id -> name in GuiSoundPlayer.SOUND_SAMPLES. `notice` is Toasts' ordinary cue and
--- `urgent` its attention cue (Toasts.lua).
+-- `urgent` its attention cue (Toasts.lua); `listen` marks the start of a voice recording.
 SoundAdapter.CUES = {
     notice = "NOTIFICATION",
     urgent = "ERROR",
+    listen = "CLICK",
 }
 
 function SoundAdapter.new(engine)

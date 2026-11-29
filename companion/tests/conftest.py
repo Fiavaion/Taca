@@ -44,6 +44,29 @@ def speaker():
     return FakeSpeaker()
 
 
+class FakeVoice:
+    """Records what the bridge passes to the voice session."""
+
+    def __init__(self):
+        self.states = []
+        self.commands = []
+        self.events = []
+
+    def on_state(self, frame):
+        self.states.append(frame)
+
+    def on_commands(self, frame):
+        self.commands.append(frame)
+
+    def on_event(self, event):
+        self.events.append(event)
+
+
+@pytest.fixture
+def voice():
+    return FakeVoice()
+
+
 class FakeBackend:
     """A voice that records what it was asked and can be held mid-utterance."""
 

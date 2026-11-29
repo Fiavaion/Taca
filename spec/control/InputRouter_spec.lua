@@ -217,9 +217,10 @@ describe("InputRouter", function()
                 end)
             end
 
-            -- SPK-2, SPK-3: the speech buttons mean the same everywhere except in the game's
-            -- own menus, which Taca cannot read.
-            for input, command in pairs({ read = "speech.read", again = "speech.again" }) do
+            -- SPK-2..4: the speech and voice buttons mean the same everywhere except in the
+            -- game's own menus, where Taca takes no input.
+            local SPEECH = { read = "speech.read", again = "speech.again", listen = "voice.listen" }
+            for input, command in pairs(SPEECH) do
                 it(input .. " is the speech button in every state but the game's menu", function()
                     rowDef.setup()
                     local used = ctx.app:input(input)
@@ -248,6 +249,7 @@ describe("InputRouter", function()
             "slower",
             "read",
             "again",
+            "listen",
         }, Taca.InputRouter.INPUTS)
     end)
 

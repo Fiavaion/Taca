@@ -58,6 +58,7 @@ local CATALOGUE = {
     "speech.again",
     "speech.read",
     "voice.listen",
+    "voice.heard",
 }
 
 -- The contexts the catalogue table gives; anything else is a drift between code and doc.
@@ -91,6 +92,7 @@ local ANY = {
     "speech.again",
     "speech.read",
     "voice.listen",
+    "voice.heard",
 }
 for _, id in ipairs(ANY) do
     CONTEXTS[id] = "any"

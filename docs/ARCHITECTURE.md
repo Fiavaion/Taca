@@ -88,7 +88,7 @@ All user-facing text. `Strings.TABLES[lang][id] = { label = "...", speak = "..."
 `Strings.setLanguage(lang)`, `Strings.label(id, args)`, `Strings.speak(id, args)`,
 `Strings.has(id)`. Placeholders are `{name}` and are filled from `args`. A missing id returns
 the id itself and is reported once through `Taca.Log.warn`. English lives in
-`src/core/strings/En.lua` (`Taca.StringsEn`), Irish in `Ga.lua` (M6). Rules checked by specs:
+`src/core/strings/En*.lua`, one file per area, Irish in the `Ga*.lua` file of the same name. Rules checked by specs:
 every id has a non-empty `label` and `speak`; command labels are at most 3 words; card texts at
 most 6 words once placeholders are filled with typical values.
 
@@ -320,7 +320,8 @@ through `services` and the game through `ports` (also passed as `run`'s third ar
 | `game.actions` | any | open the "All actions" screen | — |
 | `speech.again` | any | say the last line again (SPK-3) | `disabled`, `nothing_said` |
 | `speech.read` | any | say the Taca element under the pointer, else the hint line, else the mouse mode (SPK-2) | `disabled` |
-| `voice.listen` | any | voice commands (SPK-4); off in this build | `disabled` |
+| `voice.listen` | any | start listening for one voice command, or cancel it (SPK-4); a toggle | `disabled` |
+| `voice.heard` | any | the companion's answer: `args.status` (`run`, `choose`, `none`, `error`), `args.first`, `args.second`, `args.heard` (PROTOCOL §6) | `disabled`, `timeout`, `failed` |
 
 No command spends money, sells, deletes or resets anything (D14). A spec asserts the catalogue
 contains no such id and that `ports` has no such function.
@@ -459,6 +460,8 @@ services.advice()   -> FieldAdvice for every scanned field, most urgent first
 services.boardCounts() -> { attention, working, next }: cards per Farm Board column
 services.hint()     -> the hint bar's line { stringId, args, icon } or nil
 services.bridge     Bridge (section 17)      services.speech     Speech (section 17)
+services.voice      Voice (section 17)
+services.showLine(line)  -- shows { stringId, args, icon } on the hint bar, which also speaks it
 services.state()    -> a fresh state snapshot (section 4)
 services.dispatch(id, args, source) -> result    -- builds the state and calls the registry
 ```
@@ -475,7 +478,8 @@ vehicle keeps its steering angle and speed. When one of the game's own menus ope
 calls `yieldToMenu()`: the overlay closes and the cursor is left showing for the menu.
 
 The views: `ActionWheel`, `FarmBoard`, `VehiclePicker` (with `TagEditor`), `ResumeCard`,
-`SettingsView` and `ActionsView`. `ActionsView` is a paged grid of `Taca.ActionsConfig`'s
+`SettingsView`, `ActionsView` and `VoiceChoice` (overlay `choice`: the two large buttons shown
+after an unsure voice match, section 17). `ActionsView` is a paged grid of `Taca.ActionsConfig`'s
 commands; one that cannot run now is dimmed in place and the bottom line gives its reason
 while the pointer is on it.
 
@@ -499,7 +503,8 @@ nothing shrinks below the scale the player chose.
 Always-on HUD pieces (`ModeIndicator`, `ToastView`, `HintBar`) are not overlays: they have
 `draw(state)` only and are drawn every frame when no full-screen overlay hides them. Notices
 are drawn after the overlay: under a full-screen view only urgent ones show, to the left of
-its Close button.
+its Close button. `ListenBadge` is drawn last of all, over every screen, for as long as a
+voice recording is open.
 
 ## 10. Farm Board models
 
@@ -580,7 +585,7 @@ app.services                -- section 9
 ```
 
 `name` is one of `Taca.InputRouter.INPUTS`: `primary` (the main click), `look`, `tool`,
-`wheel`, `board`, `stop`, `faster`, `slower`, `read`, `again`. `Taca.InputRouter`
+`wheel`, `board`, `stop`, `faster`, `slower`, `read`, `again`, `listen`. `Taca.InputRouter`
 (`src/control/InputRouter.lua`, pure) decides what each means in the current context, mode and
 overlay and dispatches a command; nothing else maps inputs to commands (D7).
 
@@ -691,8 +696,9 @@ and runs the real listener, adapters and app together.
 The wire format is `docs/PROTOCOL.md`; this section says who does what inside the mod.
 
 `Taca.Bridge` (`Bridge.lua`) is the mod's end of the bridge. `App:tick` calls
-`bridge:update(state)` inside `Taca.Safe.call`, also while the game is paused, so nothing the
-companion's files or pipe do can stop a frame (BRG-5). With no companion it reads the session
+`bridge:update(state)`, also while the game is paused. Each step inside it (session check,
+pipe, command poll, command list, state frame) runs in its own `Taca.Safe.call`, so a file or
+a pipe that misbehaves costs that step and one log line and cannot stop a frame (BRG-5). With no companion it reads the session
 file every 2 s and does nothing else. A companion is present while its session id or beat
 changed within the last 6 s; the first sighting only sets the baseline, so a file left behind
 by a companion that crashed is not taken for one that is running. While one is present the
@@ -727,3 +733,38 @@ and a companion is present; otherwise nothing is sent and the speech commands an
 Speech reads the `speak` variant of a string and sends the `label` with it. The two inputs
 `read` and `again` (`TACA_READ`, `TACA_AGAIN`) work in every state and under every Taca
 screen, not in the game's own menus (spike S10).
+
+`Taca.Voice` (`Voice.lua`) is the mod's part of a voice command (SPK-4, SPK-5; PROTOCOL.md
+§6). The microphone, the speech hub and the matching are the companion's; the mod only says
+when to listen and decides what an answer may do. `voice:enabled()` is true while the
+`voice.enabled` setting is on and a companion is present.
+
+```
+voice:toggle(nowMs)        -- "Listen": one press starts a recording, a second cancels it
+voice:isListening() -> bool
+voice:heard(args, state)   -- the companion's answer, run as the command `voice.heard`
+voice:choose(id)           -- a click in the picker
+voice:update(nowMs)        voice:stop()
+```
+
+| The answer says | The mod does |
+|---|---|
+| `run` with one command | dispatches it with source `voice`; the registry checks it like a click, and a refusal is shown and spoken as for a click. When it ran, the mod sends `confirmed` |
+| `choose` with one or two commands | runs nothing; opens `VoiceChoice` with those that can run now, or says it did not catch that when none can |
+| `none` | says it did not catch that |
+| `error`, an answer that makes no sense, no answer within 12 s, or the companion goes away | says voice is not working |
+| anything while not listening | refused with `timeout`; nothing runs and nothing is said |
+
+Listening also ends, without a word, when "Voice commands" is switched off meanwhile. A
+command without phrases is never run or offered, whatever the answer names.
+
+A voice answer can therefore never run a command that is not in the registry, that cannot
+run in the current state, or that the companion was unsure of. `voice:choose` sends
+`confirmed` for the command that was clicked; that event is what labels a saved clip (SPK-6).
+
+`Taca.Phrases` (`src/core/Phrases.lua`, the list in `strings/EnPhrases.lua`) holds what can
+be said for each command; `Phrases.of(id)` gives a command's phrases. They are English
+whatever the screen language (`Phrases.LANGUAGE`), because the hub's recogniser has no
+Irish. The first phrase is the lower-case English label of the command's button. Commands
+that need an argument have no phrases. The bridge sends the phrases, and the language they
+are in, inside the `commands` frame.

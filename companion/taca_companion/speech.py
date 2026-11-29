@@ -140,6 +140,7 @@ class Speaker:
         self._rate = 100
         self._volume = 100
         self._failing = False
+        self._held = False
         self._thread = threading.Thread(target=self._run, name="speaker", daemon=True)
 
     def start(self):
@@ -161,6 +162,16 @@ class Speaker:
             if volume_pct is not None:
                 self._volume = volume_pct
 
+    def hold(self):
+        """Start no new line until release(), while the microphone records. The line being spoken finishes."""
+        with self._cond:
+            self._held = True
+
+    def release(self):
+        with self._cond:
+            self._held = False
+            self._cond.notify()
+
     def say(self, text, urgent=False):
         with self._cond:
             (self._urgent if urgent else self._normal).append(text)
@@ -171,7 +182,7 @@ class Speaker:
 
     def _next(self):
         with self._cond:
-            while not self._stopped and not (self._urgent or self._normal):
+            while not self._stopped and (self._held or not (self._urgent or self._normal)):
                 self._cond.wait()
             if self._stopped:
                 return None

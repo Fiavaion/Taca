@@ -35,6 +35,12 @@ def test_command_xml_shape_and_escaping_round_trip():
     assert "\n" not in text
 
 
+def test_a_voice_command_is_marked_with_its_source(tmp_path, clock):
+    assert ET.fromstring(build_command_xml("k", "r", "voice.heard", [], "voice")).get("source") == "voice"
+    CommandWriter(tmp_path, clock.now, clock.sleep).send("voice.heard", [("status", "s", "none")], source="voice")
+    assert ET.parse(tmp_path / "command.xml").getroot().get("source") == "voice"
+
+
 def test_no_args_gives_an_empty_command():
     assert ET.fromstring(build_command_xml("k", "r", "game.board", [])).findall("arg") == []
 

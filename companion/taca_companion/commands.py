@@ -27,9 +27,9 @@ def parse_arg(text):
     return key, "s", value
 
 
-def build_command_xml(command_id, req, name, args):
-    """The command file text. args is a list of (key, type, value)."""
-    root = ET.Element("command", {"id": command_id, "req": req, "name": name, "source": "bridge"})
+def build_command_xml(command_id, req, name, args, source="bridge"):
+    """The command file text. args is a list of (key, type, value); source is bridge or voice."""
+    root = ET.Element("command", {"id": command_id, "req": req, "name": name, "source": source})
     for key, kind, value in args:
         ET.SubElement(root, "arg", {"key": key, "type": kind, "value": value})
     return ET.tostring(root, encoding="unicode")
@@ -42,11 +42,11 @@ class CommandWriter:
         self._sleep = sleep
         self._last_write = None
 
-    def send(self, name, args):
+    def send(self, name, args, source="bridge"):
         """Write the command and return its req. Waits until the last file is gone or 2 s old."""
         self._wait_for_slot()
         req = "r" + secrets.token_hex(3)
-        xml = build_command_xml("k" + secrets.token_hex(3), req, name, args)
+        xml = build_command_xml("k" + secrets.token_hex(3), req, name, args, source)
         atomic_write(self._path, xml.encode("utf-8"), self._clock, self._sleep)
         self._last_write = self._clock()
         return req

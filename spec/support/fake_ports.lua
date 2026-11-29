@@ -951,9 +951,11 @@ function FakePorts.new()
                 bold = bold or false,
             }
         end,
-        -- Bold text is 10% wider, as the real font is.
+        -- Half the size per character (not per byte: "ó" is one character); bold text is
+        -- 10% wider, as the real font is.
         textWidth = function(sizePx, text, bold)
-            return #text * sizePx * (bold and 0.55 or 0.5)
+            local _, characters = string.gsub(text, "[^\128-\191]", "")
+            return characters * sizePx * (bold and 0.55 or 0.5)
         end,
         screen = function()
             return 1920, 1080

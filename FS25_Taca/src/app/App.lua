@@ -85,6 +85,12 @@ function App.new(ports, options)
     end
     services.bridge = Taca.Bridge.new(services, { version = self.version })
     services.speech = Taca.Speech.new(services)
+    services.voice = Taca.Voice.new(services)
+    -- An outcome line on the hint bar, which is also spoken. Only used once the app has
+    -- started.
+    services.showLine = function(line)
+        self.hintBar:show(line)
+    end
     self.services = services
     return self
 end
@@ -112,7 +118,7 @@ function App:applySettings()
     local services = self.services
     local settings = services.settings
     Taca.Log.setLevel(settings:get("diag.logLevel"))
-    -- A language with no table yet (CFG-5 arrives in M6) leaves the current one in place.
+    -- CFG-5: the mod's own language, whatever the game's is.
     Taca.Strings.setLanguage(settings:get("ui.language"))
     services.registry:setMinInterval(settings:get("input.minIntervalMs"))
     services.speed:setStep(settings:get("speed.stepKph"))
@@ -140,6 +146,8 @@ local function registerViews(self)
     overlays:register("resume", Taca.ResumeCard.new(services))
     overlays:register("settings", Taca.SettingsView.new(services))
     overlays:register("actions", Taca.ActionsView.new(services))
+    overlays:register("choice", Taca.VoiceChoice.new(services))
+    self.listenBadge = Taca.ListenBadge.new(services)
     self.indicator = Taca.ModeIndicator.new(services)
     self.toastView = Taca.ToastView.new(services)
     self.hintBar = Taca.HintBar.new(services)
@@ -295,6 +303,7 @@ function App:stop()
     services.sequencer:cancel()
     services.overlays:close()
     self.ports.ai.unsubscribe()
+    services.voice:stop()
     services.bridge:stop()
     -- Hand the camera and mouse wheel back, whatever mode the player was in.
     self.driveLoop:leave()
@@ -372,6 +381,7 @@ function App:tick(state)
     end)
     services.toasts:update(nowMs)
     services.bridge:update(state)
+    services.voice:update(nowMs)
 end
 
 function App:update(dtMs)
@@ -407,6 +417,7 @@ function App:draw()
     self.services.overlays:draw(state)
     -- After the overlay, so an urgent notice is never painted over (BRD-8).
     self.toastView:draw(state)
+    self.listenBadge:draw()
     self.debug:draw(state)
 end
 

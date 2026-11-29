@@ -1,0 +1,115 @@
+-- Gaeilge: orduithe agus cúiseanna. Command labels are at most 3 words (ACT-4).
+
+Taca.Strings.add("ga", {
+    -- vehicle
+    ["cmd.vehicle.engine"] = { label = "Inneall", speak = "Inneall ar siúl nó as" },
+    ["cmd.vehicle.stop"] = { label = "Stad", speak = "Stad" },
+    ["cmd.vehicle.speed.up"] = { label = "Níos tapúla", speak = "Níos tapúla" },
+    ["cmd.vehicle.speed.down"] = { label = "Níos moille", speak = "Níos moille" },
+    ["cmd.vehicle.speed.set"] = { label = "Socraigh luas", speak = "Socraigh an luas" },
+    ["cmd.vehicle.cruise"] = {
+        label = "Coinnigh luas",
+        speak = "Coinnigh an luas, ar siúl nó as",
+    },
+    ["cmd.vehicle.lights"] = { label = "Soilse", speak = "Soilse" },
+    ["cmd.vehicle.beacon"] = { label = "Rabhchán", speak = "Solas rabhaidh" },
+    ["cmd.vehicle.direction"] = { label = "Cúlaigh", speak = "Athraigh treo" },
+    ["cmd.vehicle.camera"] = { label = "Ceamara", speak = "An chéad cheamara eile" },
+    ["cmd.vehicle.lookbehind"] = { label = "Féach siar", speak = "Féach siar" },
+    -- tools
+    ["cmd.tool.lower"] = { label = "Uirlis síos", speak = "Ísligh nó ardaigh an uirlis" },
+    ["cmd.tool.fold"] = { label = "Oscail amach", speak = "Fill nó oscail an uirlis" },
+    ["cmd.tool.power"] = { label = "Uirlis ar siúl", speak = "Cuir an uirlis ar siúl nó as" },
+    ["cmd.tool.attach"] = { label = "Ceangail", speak = "Ceangail nó scaoil uirlis" },
+    ["cmd.tool.unload"] = { label = "Díluchtaigh", speak = "Díluchtaigh" },
+    ["cmd.tool.pipe"] = { label = "Píopa", speak = "Bog an píopa" },
+    ["cmd.tool.cover"] = { label = "Clúdach", speak = "Oscail nó dún an clúdach" },
+    ["cmd.tool.next"] = { label = "Uirlis eile", speak = "Roghnaigh an chéad uirlis eile" },
+    -- assists
+    ["cmd.assist.worker"] = { label = "Oibrí", speak = "Cuir tús nó deireadh le hoibrí" },
+    ["cmd.assist.steer"] = { label = "Uathstiúradh", speak = "Cúnamh stiúrtha, ar siúl nó as" },
+    ["cmd.assist.lines"] = {
+        label = "Treoirlínte",
+        speak = "Taispeáin nó folaigh na treoirlínte",
+    },
+    -- fleet
+    ["cmd.fleet.next"] = { label = "Ceann eile", speak = "An chéad fheithicil eile" },
+    ["cmd.fleet.prev"] = { label = "Ceann roimhe", speak = "An fheithicil roimhe sin" },
+    ["cmd.fleet.enter"] = { label = "Téigh chuig", speak = "Téigh chuig an bhfeithicil seo" },
+    ["cmd.fleet.leave"] = { label = "Amach", speak = "Tar amach" },
+    ["cmd.fleet.picker"] = { label = "Feithiclí", speak = "Roghnaigh feithicil" },
+    -- modes
+    ["cmd.mode.look"] = { label = "Féach thart", speak = "Féach thart" },
+    ["cmd.mode.tool"] = { label = "Bog uirlis", speak = "Bog an uirlis leis an luch" },
+    ["cmd.mode.toolaxes"] = { label = "Páirt eile", speak = "Bog an chéad pháirt eile" },
+    ["cmd.mode.walk"] = { label = "Siúil", speak = "Tosaigh nó stad ag siúl" },
+    ["cmd.walk.faster"] = { label = "Siúil níos tapúla", speak = "Siúil níos tapúla" },
+    ["cmd.walk.slower"] = { label = "Siúil níos moille", speak = "Siúil níos moille" },
+    ["cmd.walk.stop"] = { label = "Stad den siúl", speak = "Stad den siúl" },
+    ["cmd.foot.enter"] = { label = "Isteach", speak = "Téigh isteach" },
+    ["cmd.smart.click"] = { label = "Déan é", speak = "Déan an rud a moladh" },
+    -- work
+    ["cmd.work.start"] = { label = "Tús oibre", speak = "Tosaigh ag obair" },
+    ["cmd.work.stop"] = { label = "Stad obair", speak = "Stad den obair" },
+    -- game
+    ["cmd.game.wheel"] = { label = "Gníomhartha", speak = "Oscail roth na ngníomhartha" },
+    ["cmd.game.board"] = { label = "Clár Feirme", speak = "Oscail an clár feirme" },
+    ["cmd.game.pause"] = { label = "Sos", speak = "Sos" },
+    ["cmd.game.time.faster"] = { label = "Am níos tapúla", speak = "Luathaigh an t-am" },
+    ["cmd.game.time.slower"] = { label = "Am níos moille", speak = "Moilligh an t-am" },
+    ["cmd.game.save"] = { label = "Sábháil cluiche", speak = "Sábháil an cluiche" },
+    ["cmd.game.settings"] = { label = "Socruithe", speak = "Oscail na socruithe" },
+    ["cmd.game.actions"] = { label = "Gach gníomh", speak = "Taispeáin gach gníomh" },
+    -- board actions
+    ["cmd.worker.stop"] = { label = "Stad oibrí", speak = "Stad an t-oibrí seo" },
+    ["cmd.worker.send"] = { label = "Seol oibrí", speak = "Seol oibrí" },
+    ["cmd.field.show"] = {
+        label = "Taispeáin páirc",
+        speak = "Taispeáin an pháirc ar an léarscáil",
+    },
+    -- speech
+    ["cmd.speech.again"] = { label = "Abair arís", speak = "Abair é sin arís" },
+    ["cmd.speech.read"] = { label = "Léigh seo", speak = "Léigh é seo dom" },
+    ["cmd.voice.listen"] = { label = "Éist", speak = "Éist le hordú" },
+
+    -- reasons
+    ["reason.unknown_command"] = { label = "Ní ordú é", speak = "Níl a fhios agam cad é sin" },
+    ["reason.wrong_context"] = { label = "Ní anseo", speak = "Ní oibríonn sé sin anseo" },
+    ["reason.too_soon"] = { label = "Róthapa", speak = "Fan nóiméad" },
+    ["reason.no_vehicle"] = { label = "Gan feithicil", speak = "Níl tú i bhfeithicil" },
+    ["reason.no_tool"] = { label = "Gan uirlis", speak = "Níl aon uirlis ceangailte" },
+    ["reason.not_supported"] = {
+        label = "Ní féidir",
+        speak = "Ní féidir leis an gceann seo é sin a dhéanamh",
+    },
+    ["reason.already"] = { label = "Déanta cheana", speak = "Tá sé sin déanta cheana" },
+    ["reason.blocked"] = { label = "Bac ann", speak = "Tá rud éigin sa bhealach" },
+    ["reason.engine_off"] = {
+        label = "Inneall as",
+        speak = "Cuir an t-inneall ar siúl ar dtús",
+    },
+    ["reason.worker_active"] = { label = "Oibrí ag tiomáint", speak = "Tá oibrí ag tiomáint" },
+    ["reason.no_worker"] = { label = "Gan oibrí", speak = "Níl aon oibrí anseo" },
+    ["reason.assist_unavailable"] = {
+        label = "Gan uathstiúradh",
+        speak = "Níl cúnamh stiúrtha ar fáil anseo",
+    },
+    ["reason.nothing_in_range"] = { label = "Faic in aice", speak = "Níl aon rud gar go leor" },
+    ["reason.not_owned"] = { label = "Ní leatsa", speak = "Ní leatsa é sin" },
+    ["reason.not_found"] = { label = "Gan aimsiú", speak = "Ní féidir liom é sin a aimsiú" },
+    ["reason.busy"] = { label = "Gnóthach", speak = "Gnóthach fós, fan nóiméad" },
+    ["reason.timeout"] = { label = "Rófhada", speak = "Thóg sé sin rófhada" },
+    ["reason.failed"] = { label = "Níor oibrigh", speak = "Níor oibrigh sé sin" },
+    ["reason.engine_error"] = { label = "Fadhb sa chluiche", speak = "Bhí fadhb ag an gcluiche" },
+    ["reason.no_field"] = {
+        label = "Gan pháirc",
+        speak = "Ní féidir liom an pháirc sin a aimsiú",
+    },
+    ["reason.no_job"] = { label = "Gan jab", speak = "Tá an t-oibrí sin stadta" },
+    ["reason.empty"] = { label = "Folamh", speak = "Tá sé folamh" },
+    ["reason.full"] = { label = "Lán", speak = "Tá sé lán" },
+    ["reason.paused"] = { label = "Ar sos", speak = "Tá an cluiche ar sos" },
+    ["reason.not_ready"] = { label = "Níl réidh", speak = "Níl sé réidh fós" },
+    ["reason.disabled"] = { label = "Múchta", speak = "Tá sé sin múchta" },
+    ["reason.nothing_said"] = { label = "Faic ráite fós", speak = "Níl aon rud ráite fós" },
+})
