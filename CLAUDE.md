@@ -18,7 +18,7 @@ guess, never assume. A design decision changes in `docs/PRD.md` first, then in c
 - Taca (mod id `FS25_Taca`) is a pure-Lua script mod for Farming Simulator 25 on Windows,
   single-player. It gives one-handed control (mouse steers, a click switches mouse mode), an
   Action Wheel of context-valid commands, and a Farm Board that keeps fields and AI workers on
-  one glanceable screen. Speech arrives later through an optional companion program.
+  one glanceable screen. Speech and voice commands run in an optional companion program (`companion/`).
 - Stack: Lua 5.1-compatible Luau inside the game sandbox; `busted` for core unit tests;
   StyLua for formatting; PowerShell for the dev loop.
 - Requirements and binding decisions: `docs/PRD.md`. Background research: `docs/RESEARCH.md`.

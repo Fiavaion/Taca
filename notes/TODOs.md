@@ -6,32 +6,37 @@ Single source of truth for tasks. Milestone detail and acceptance criteria live 
 ## Backlog
 
 ### Owner
-- Install Farming Simulator 25 on the dev PC; note the build (Steam / GIANTS / Microsoft Store).
+- Install Farming Simulator 25 on the dev PC; note the build (Steam / GIANTS / Microsoft Store)
+  and the install path in `CLAUDE.local.md`.
+- Confirm or change the 25 decisions in `docs/spikes/README.md`.
+- Approve (or not) a CI workflow in `.github/` (TD-002).
 - Answer the remaining open questions in `docs/PRD.md` §11 (input device and hand, other mods
-  in his saves, shared GPU, third-party FS25 skill, pause on board open).
+  in the saves, shared GPU, third-party FS25 skill, pause on board open).
+- Have a fluent speaker read the Irish strings (`FS25_Taca/src/core/strings/Ga*.lua`).
+- Run the GIANTS TestRunner on `.scratch\FS25_Taca.zip` (needs a GDN account).
+- Before the repository goes public: the D17 pass over `docs/RESEARCH.md` (TD-001).
 
-### M0 — foundation
-- Install Lua 5.1, LuaRocks, `busted` and StyLua; confirm the commands in `CLAUDE.md` → Build & Test.
-- Empty `FS25_Taca` mod: `modDesc.xml`, icon, `l10n`, `src/main.lua` with the self-test block (DIA-1, DIA-5).
-- `tools/dev.ps1`: pack → deploy → launch → tail log.
-- CI: `busted` and a StyLua check on every push (needs approval — `.github/` is a change boundary).
-- `README.md` with the pinned tested game version.
+### In the game, in this order (each needs a person at the game)
+- First load: `tools\dev.ps1`, read the self-test block and every `[Taca]` warning in `log.txt`.
+- Spikes S1 to S12, as listed in `docs/spikes/README.md`. S2 and S5 first after S1.
+- M0 and M1 checklists (PRD §8), then the M1 play test: farm to field and back, mouse only.
+- M2 to M4 checklists; the M3 primary scenario is the Success Metric.
+- M5: the companion with the game (S9 steps 1 to 10, S10).
+- M6: twenty spoken commands, frame rate with the hub running, switching to Irish in a
+  running game; the items under "M6: what still needs a person" in `docs/spikes/README.md`.
 
-### M0 — spikes (each: throwaway code in `spikes/`, result in `docs/spikes/`, ADR for the decision)
-- S1 descVersion and readable game source.
-- S2 mouse X to steering and back on one click.
-- S3 walk latch on foot.
-- S4 raising the game's own actions from code.
-- S5 overlay takes the mouse cleanly.
-- S6 AI job messages with typed reasons.
-- S7 cost of scanning owned fields.
-- S8 send a parked vehicle to a distant field.
-- S11 bindable mouse buttons and wheel ownership.
-- S12 speed of the edit–run loop.
+### After the first in-game results
+- Fix what the spikes find, one spike at a time, with the PRD fallback where a spike fails.
+- Tune from real use: steering sensitivity, the matcher's thresholds, the loudness that
+  counts as speech, what is spoken and what is not.
 
 ## In Progress
 
 ## Ready for Review
 
 ## Done (recent, rolling)
+- 2026-11-29 M6 built: voice commands, Irish strings, FS22 backport note, root README.
+- 2026-11-29 M5 built: bridge, companion program, speech; review findings fixed.
+- 2026-11-29 M1 to M4 built: one-handed control, Action Wheel, Farm Board, fleet.
+- 2026-11-29 M0 built: toolchain, gate script, loader, logging, strings, command registry.
 - 2026-11-28 Bootstrap: git, private GitHub repo, `CLAUDE.md`, accessibility rule, notes, docs renamed to Taca.
