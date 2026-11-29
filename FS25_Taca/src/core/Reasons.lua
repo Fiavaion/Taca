@@ -30,6 +30,7 @@ local LIST = {
     "paused",
     "not_ready",
     "disabled",
+    "nothing_said",
 }
 
 Reasons.LIST = LIST

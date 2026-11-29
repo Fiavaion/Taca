@@ -96,4 +96,13 @@ function FieldAdvice.sort(list)
     return out
 end
 
+-- The advice for every scanned field, most urgent first.
+function FieldAdvice.fromScans(snapshots, rules)
+    local list = {}
+    for index = 1, #snapshots do
+        list[index] = FieldAdvice.suggest(snapshots[index], rules)
+    end
+    return FieldAdvice.sort(list)
+end
+
 Taca.FieldAdvice = FieldAdvice

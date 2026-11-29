@@ -249,4 +249,41 @@ describe("Engine", function()
         engine.hooks:restoreAll()
         assert.equals(1, owner.f())
     end)
+
+    describe("the settings folder", function()
+        local folders
+
+        before_each(function()
+            folders = {}
+            FakeEngine.define("getUserProfileAppPath", function()
+                return "C:/Profile/"
+            end)
+            FakeEngine.define("createFolder", function(path)
+                folders[#folders + 1] = path
+            end)
+        end)
+
+        it("is modSettings/FS25_Taca/ under the profile, parent created first", function()
+            assert.equals("C:/Profile/modSettings/FS25_Taca/", engine:settingsDir())
+            assert.same({ "C:/Profile/modSettings/", "C:/Profile/modSettings/FS25_Taca/" }, folders)
+        end)
+
+        it("creates each folder once however often it is asked for", function()
+            engine:settingsDir()
+            engine:settingsDir()
+            engine:ensureFolder("C:/Profile/modSettings/FS25_Taca/")
+            assert.equals(2, #folders)
+        end)
+
+        it("is unknown when the game gives no profile path", function()
+            FakeEngine.define("getUserProfileAppPath", nil)
+            assert.is_nil(engine:profilePath())
+            assert.is_nil(engine:settingsDir())
+            FakeEngine.define("getUserProfileAppPath", function()
+                return 7
+            end)
+            assert.is_nil(engine:profilePath())
+            assert.same({}, folders)
+        end)
+    end)
 end)

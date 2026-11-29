@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    The local gate: format check, Luau syntax check, unit tests.
+    The local gate: format check, Luau syntax check, the mod's unit tests, the companion's tests.
 .DESCRIPTION
     Run from anywhere. Exits non-zero if any step fails.
-      tools\check.ps1                 all three steps
-      tools\check.ps1 -Spec spec\core run only matching specs (path or file)
+      tools\check.ps1                 all four steps
+      tools\check.ps1 -Spec spec\core run only matching specs (path or file); skips the companion
       tools\check.ps1 -Fix            reformat with StyLua first
     Tool locations default to D:\Tools and can be overridden with the environment variables
     TACA_LUA_BIN, TACA_STYLUA and TACA_LUAU_COMPILE.
@@ -46,6 +46,12 @@ Write-Host "== busted (Lua 5.1) =="
 $env:PATH = "$luaBin;$env:PATH"
 if ($Spec) { & "$luaBin\busted.bat" $Spec } else { & "$luaBin\busted.bat" }
 if ($LASTEXITCODE -ne 0) { $failed += "busted" }
+
+if (-not $Spec) {
+    Write-Host "== companion (pytest) =="
+    & python -m pytest companion -q
+    if ($LASTEXITCODE -ne 0) { $failed += "pytest" }
+}
 
 if ($failed.Count -gt 0) {
     Write-Host "GATE FAILED: $($failed -join ', ')"

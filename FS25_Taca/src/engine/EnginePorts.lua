@@ -74,6 +74,16 @@ EnginePorts.CONTRACT = {
         "onGameSave",
     },
     sound = { "play" },
+    bridge = {
+        "dir",
+        "readSession",
+        "readCommand",
+        "clearCommand",
+        "openPipe",
+        "closePipe",
+        "writePipe",
+        "writeFile",
+    },
     render = { "rect", "frame", "icon", "text", "textWidth", "screen" },
 }
 
@@ -85,6 +95,7 @@ EnginePorts.ADAPTERS = {
     "RenderAdapter",
     "SoundAdapter",
     "StorageAdapter",
+    "BridgeAdapter",
     "VehicleAdapter",
     "CameraAdapter",
     "AssistAdapter",

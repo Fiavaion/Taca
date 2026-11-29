@@ -149,19 +149,23 @@ describe("GameCommands", function()
         end)
     end)
 
-    describe("speech commands (M5-M6)", function()
-        local IDS = { "speech.again", "speech.read", "voice.listen" }
-        local METHODS = { "again", "read", "listen" }
+    describe("speech commands (SPK-2, SPK-3)", function()
+        local IDS = { "speech.again", "speech.read" }
+        local METHODS = { "again", "read" }
 
-        it("are turned off until a speech service exists", function()
+        it("are turned off while speech is off", function()
             for _, id in ipairs(IDS) do
                 expectFail("disabled", h.run(id))
+                local ok, reason = h.reg:canRun(id, h.services.state())
+                assert.is_false(ok)
+                assert.equals("disabled", reason)
             end
         end)
 
-        it("call the speech service once it exists", function()
+        it("call the speech service while it is on", function()
             local heard = {}
-            local speech = {}
+            local speech = h.services.speech
+            speech.on = true
             for _, method in ipairs(METHODS) do
                 speech[method] = function(self)
                     assert.equals(speech, self)
@@ -169,7 +173,6 @@ describe("GameCommands", function()
                     return true
                 end
             end
-            h.services.speech = speech
             for _, id in ipairs(IDS) do
                 assert.is_true(h.run(id).ok)
             end
@@ -177,12 +180,16 @@ describe("GameCommands", function()
         end)
 
         it("pass on the speech service's reason", function()
-            h.services.speech = {
-                again = function()
-                    return false, "busy"
-                end,
-            }
-            expectFail("busy", h.run("speech.again"))
+            h.services.speech.on = true
+            h.services.speech.again = function()
+                return false, "nothing_said"
+            end
+            expectFail("nothing_said", h.run("speech.again"))
+        end)
+
+        it("keep Listen in its place, turned off, whatever the speech setting", function()
+            h.services.speech.on = true
+            expectFail("disabled", h.run("voice.listen"))
         end)
     end)
 end)

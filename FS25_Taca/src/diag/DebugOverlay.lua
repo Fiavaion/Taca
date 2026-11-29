@@ -1,11 +1,12 @@
 -- DIA-4: a small panel, toggled from the console, showing what the control loop sees: mode,
--- raw mouse movement, steering axis and speed setpoint. Off unless asked for.
+-- raw mouse movement, steering axis, speed setpoint and how the bridge is connected. Off
+-- unless asked for.
 
 local DebugOverlay = {}
 DebugOverlay.__index = DebugOverlay
 
 local MARGIN = 20
-local WIDTH = 900
+local WIDTH = 1200
 
 function DebugOverlay.new(services)
     local self = setmetatable({}, DebugOverlay)
@@ -31,6 +32,7 @@ function DebugOverlay:line(state)
         dy = string.format("%.4f", dy),
         steer = string.format("%.2f", services.steering:axis()),
         speed = string.format("%d", services.speed:signedKph()),
+        bridge = services.bridge:status(),
     })
 end
 

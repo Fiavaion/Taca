@@ -177,6 +177,26 @@ function World:setMouse(dx, dy)
     self.mouse.dy = dy or 0
 end
 
+-- A companion program starts: it writes its session file and hosts the pipe. A pipe the
+-- mod held open belonged to an earlier companion and is gone.
+function World:companionStart(id, protocol)
+    self.bridge.session = { id = id, beat = "0", protocol = protocol or "1" }
+    self.bridge.pipeHosted = true
+    self.bridge.pipeOpen = false
+end
+
+-- The companion's heartbeat: the session file changes.
+function World:companionBeat()
+    local session = self.bridge.session
+    session.beat = tostring(tonumber(session.beat) + 1)
+end
+
+-- The companion dies: the pipe goes, and its session file stays behind unchanged.
+function World:companionStop()
+    self.bridge.pipeHosted = false
+    self.bridge.pipeOpen = false
+end
+
 function World:addJob(job)
     self.jobs[#self.jobs + 1] = copy(job)
     local vehicle = self.vehicles[job.vehicleId]
@@ -309,6 +329,17 @@ function FakePorts.new()
         enterTarget = nil,
         saves = 0,
         walk = { forward = 0, run = false },
+        -- The companion's side of the bridge: its session file, the command file it writes,
+        -- the pipe it hosts, and what the mod has sent (pipe lines) and written (files).
+        bridge = {
+            session = nil,
+            command = nil,
+            pipeHosted = true,
+            pipeOpen = false,
+            lines = {},
+            files = {},
+            dir = "fake/modSettings/FS25_Taca/bridge/",
+        },
     }, World)
 
     local ports = {}
@@ -837,6 +868,51 @@ function FakePorts.new()
         end,
         onGameSave = function(fn)
             world.saveListeners[#world.saveListeners + 1] = fn
+            return true
+        end,
+    }
+
+    ports.bridge = {
+        dir = function()
+            return world.bridge.dir
+        end,
+        readSession = function()
+            world:record("bridge.readSession")
+            return copy(world.bridge.session)
+        end,
+        readCommand = function()
+            world:record("bridge.readCommand")
+            local command = world.bridge.command
+            world.bridge.command = nil
+            return copy(command)
+        end,
+        clearCommand = function()
+            world.bridge.command = nil
+            return true
+        end,
+        openPipe = function()
+            world:record("bridge.openPipe")
+            world.bridge.pipeOpen = world.bridge.pipeHosted
+            if not world.bridge.pipeOpen then
+                return false, "failed"
+            end
+            return true
+        end,
+        closePipe = function()
+            world.bridge.pipeOpen = false
+            return true
+        end,
+        writePipe = function(line)
+            world:record("bridge.writePipe")
+            if not world.bridge.pipeOpen then
+                return false, "failed"
+            end
+            world.bridge.lines[#world.bridge.lines + 1] = line
+            return true
+        end,
+        writeFile = function(name, text)
+            world:record("bridge.writeFile", name)
+            world.bridge.files[name] = text
             return true
         end,
     }

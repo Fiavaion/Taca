@@ -76,6 +76,13 @@ function Helper.new(options)
         settings = fakeSettings({ ["input.smartClick"] = false, ["board.pause"] = false }),
         overlays = fakeOverlays(modes),
         flags = {},
+        -- Off, as with no companion program; a spec switches `on` and adds what it needs.
+        speech = {
+            on = false,
+            enabled = function(self)
+                return self.on
+            end,
+        },
     }
     services.sequencer = Taca.Sequencer.new(reg)
     services.state = function()

@@ -21,7 +21,13 @@ function HintBar.new(services)
     self.result = nil
     self.resultAgeMs = 0
     self.lastState = nil
+    self.listener = nil
     return self
+end
+
+-- `fn(line)` hears each outcome line as it appears, so that it can also be spoken.
+function HintBar:onShow(fn)
+    self.listener = fn
 end
 
 local function cursorOverlayOpen(services)
@@ -32,6 +38,9 @@ end
 function HintBar:show(line)
     self.result = line
     self.resultAgeMs = 0
+    if self.listener ~= nil then
+        self.listener(line)
+    end
 end
 
 -- Fed from registry:onResult.
@@ -76,7 +85,7 @@ function HintBar:update(dtMs, state)
     end
 end
 
--- What the bar says now: { stringId, args, icon } or nil. The app also speaks it.
+-- What the bar says now: { stringId, args, icon } or nil. "Read this" speaks it.
 function HintBar:current()
     local status = self.services.sequencer:status()
     if status ~= nil then

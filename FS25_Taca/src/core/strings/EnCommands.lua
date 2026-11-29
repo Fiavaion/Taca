@@ -90,4 +90,5 @@ Taca.Strings.add("en", {
     ["reason.paused"] = { label = "Paused", speak = "The game is paused" },
     ["reason.not_ready"] = { label = "Not ready", speak = "It is not ready yet" },
     ["reason.disabled"] = { label = "Turned off", speak = "That is turned off" },
+    ["reason.nothing_said"] = { label = "Nothing said yet", speak = "Nothing has been said yet" },
 })

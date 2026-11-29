@@ -38,6 +38,8 @@ function Shellio.install(FakeEngine, opts)
         loadable = {},
         files = {},
         folders = {},
+        deleted = {},
+        loads = 0,
         played = {},
         liveXml = 0,
         saveFn = nil,
@@ -173,6 +175,7 @@ function Shellio.install(FakeEngine, opts)
     end
     function XMLFile.loadIfExists(name, path)
         assert(type(name) == "string" and type(path) == "string")
+        rec.loads = rec.loads + 1
         local file = rec.files[path]
         if file == nil then
             return nil
@@ -204,6 +207,17 @@ function Shellio.install(FakeEngine, opts)
         rec.liveXml = rec.liveXml - 1
     end
     FakeEngine.define("XMLFile", XMLFile)
+
+    -- shell-ui.md: fileExists and deleteFile
+    FakeEngine.define("fileExists", function(path)
+        assert(type(path) == "string")
+        return rec.files[path] ~= nil
+    end)
+    FakeEngine.define("deleteFile", function(path)
+        assert(type(path) == "string")
+        rec.deleted[#rec.deleted + 1] = path
+        rec.files[path] = nil
+    end)
 
     -- state.md: FSBaseMission.saveSavegame hook, Savegame directory. `rec.save()` is the
     -- game saving: the original, then whatever hooks wrapped it.

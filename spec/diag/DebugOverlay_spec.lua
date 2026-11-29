@@ -106,4 +106,20 @@ describe("DebugOverlay", function()
         ctx:frame()
         assert.matches("mode walk", line())
     end)
+
+    it("says how the bridge is connected (spike S9)", function()
+        toggle()
+        ctx:frame()
+        assert.matches("bridge off$", line())
+        world:companionStart("s1")
+        world.bridge.pipeHosted = false
+        for _ = 1, 5 do
+            world:companionBeat()
+            ctx:frames(10, 100)
+        end
+        assert.matches("bridge files$", line())
+        world.bridge.pipeHosted = true
+        ctx:frames(60, 100)
+        assert.matches("bridge pipe$", line())
+    end)
 end)

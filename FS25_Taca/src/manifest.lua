@@ -51,6 +51,7 @@ Taca.MANIFEST = {
         "src/core/strings/EnHud.lua",
         "src/core/strings/EnViews.lua",
         "src/core/strings/EnDiag.lua",
+        "src/core/strings/EnSpeech.lua",
     },
     commands = {
         "src/commands/StateBuilder.lua",
@@ -90,7 +91,10 @@ Taca.MANIFEST = {
         "src/diag/DebugOverlay.lua",
         "src/diag/ConsoleCommands.lua",
     },
-    bridge = {},
+    bridge = {
+        "src/bridge/Bridge.lua",
+        "src/bridge/Speech.lua",
+    },
     app = {
         "src/app/Settings.lua",
         "src/app/App.lua",
@@ -102,6 +106,7 @@ Taca.MANIFEST = {
         "src/engine/RenderAdapter.lua",
         "src/engine/SoundAdapter.lua",
         "src/engine/StorageAdapter.lua",
+        "src/engine/BridgeAdapter.lua",
         "src/engine/VehicleAdapter.lua",
         "src/engine/CameraAdapter.lua",
         "src/engine/AssistAdapter.lua",

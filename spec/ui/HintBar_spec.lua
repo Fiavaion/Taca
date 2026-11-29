@@ -250,4 +250,29 @@ describe("HintBar", function()
             assert.is_true(panel.x + panel.w < 960)
         end)
     end)
+
+    describe("the listener (SPK-1)", function()
+        local heard
+
+        before_each(function()
+            heard = {}
+            bar:onShow(function(line)
+                heard[#heard + 1] = line.stringId
+            end)
+        end)
+
+        it("hears each failure and each finished sequence as it appears", function()
+            bar:onResult(failure("no_tool"))
+            bar:onSequenceFinish({ id = "work.start", ok = true })
+            assert.same({ "reason.no_tool", "seq.done.start" }, heard)
+        end)
+
+        it("hears nothing that the bar does not show", function()
+            bar:onResult({ id = "tool.lower", ok = true, source = "wheel" })
+            bar:onResult(failure("too_soon"))
+            bar:onResult(failure("no_tool", "sequence"))
+            bar:onSequenceFinish({ id = "work.start", cancelled = true })
+            assert.same({}, heard)
+        end)
+    end)
 end)

@@ -81,7 +81,7 @@ in commands, control or UI throws on a normal failure.
 `no_tool`, `not_supported`, `already`, `blocked`, `engine_off`, `worker_active`, `no_worker`,
 `assist_unavailable`, `nothing_in_range`, `not_owned`, `not_found`, `busy`, `timeout`,
 `failed`, `engine_error`, `no_field`, `no_job`, `empty`, `full`, `paused`, `not_ready`,
-`disabled`.
+`disabled`, `nothing_said`.
 
 ### Strings (`Taca.Strings`)
 All user-facing text. `Strings.TABLES[lang][id] = { label = "...", speak = "..." }`.
@@ -225,7 +225,13 @@ ports.storage.onGameSave(fn)             -- fn() runs each time the game saves
 
 ports.sound.play(cueId)
 ports.render.*                           -- see section 9
-ports.bridge.*                           -- see docs/PROTOCOL.md (M5)
+ports.bridge.dir() -> string|nil          -- modSettings/FS25_Taca/bridge/, created on first use
+ports.bridge.readSession() -> { id, beat, protocol }|nil     -- the companion's session.xml
+ports.bridge.readCommand() -> { id, req, name, source, args = { { key, type, value } } }|nil
+                                         -- attribute strings; the file is deleted once read
+ports.bridge.clearCommand()
+ports.bridge.openPipe()                  ports.bridge.closePipe()
+ports.bridge.writePipe(line)             ports.bridge.writeFile(name, text)   -- state.json, commands.json
 ```
 
 ## 6. Commands
@@ -256,7 +262,7 @@ reg:setMinInterval(ms)
 `pcall(run)`. A thrown error becomes `ok = false, reason = "engine_error"` and is logged; it
 never propagates (CMD-3). `source` says who asked: `"input"` (a button or key), `"mouse"`
 (smart click), `"wheel"`, `"board"` (any full-screen view), `"actions"`, `"console"`,
-`"check"`, `"sequence"`, `"code"`, and from M5 `"bridge"` and `"voice"`. The rate limit
+`"check"`, `"sequence"`, `"code"`, and from the companion `"bridge"` and `"voice"`. The rate limit
 applies per command id and only to accepted dispatches.
 
 `ports` reaches `run` through `reg.ports` (set once by `main.lua`); `dispatch` passes it as the
@@ -312,7 +318,9 @@ through `services` and the game through `ports` (also passed as `run`'s third ar
 | `overlay.close` | any | close whichever overlay is open | — |
 | `game.settings` | any | open the Taca settings overlay | — |
 | `game.actions` | any | open the "All actions" screen | — |
-| `speech.again` / `speech.read` / `voice.listen` | any | M5–M6, sent over the bridge | `disabled` |
+| `speech.again` | any | say the last line again (SPK-3) | `disabled`, `nothing_said` |
+| `speech.read` | any | say the Taca element under the pointer, else the hint line, else the mouse mode (SPK-2) | `disabled` |
+| `voice.listen` | any | voice commands (SPK-4); off in this build | `disabled` |
 
 No command spends money, sells, deletes or resets anything (D14). A spec asserts the catalogue
 contains no such id and that `ports` has no such function.
@@ -447,6 +455,10 @@ services.fleet      FleetModel               services.activity   ActivityLog
 services.scanner    FieldScanner             services.toasts     Toasts
 services.flags      plain table of latches, e.g. flags.lookBehind
 services.vehicles() -> the fleet list as last read (every 2 s, and when a screen opens)
+services.advice()   -> FieldAdvice for every scanned field, most urgent first
+services.boardCounts() -> { attention, working, next }: cards per Farm Board column
+services.hint()     -> the hint bar's line { stringId, args, icon } or nil
+services.bridge     Bridge (section 17)      services.speech     Speech (section 17)
 services.state()    -> a fresh state snapshot (section 4)
 services.dispatch(id, args, source) -> result    -- builds the state and calls the registry
 ```
@@ -548,7 +560,8 @@ defaults" all read this list.
 `Taca.SelfTest` builds the load-time block (DIA-1). `src/diag/ConsoleCommands.lua` exposes
 `tacaRun <id> [k=v ...]`, `tacaList`, `tacaDump`, `tacaOverlay`, `tacaCheck` (the in-game
 scripted checks that stand in for a person where a log line can prove the result).
-`Taca.StateDump` serialises the state snapshot, jobs and attention items.
+`Taca.StateDump` serialises the state snapshot, jobs and attention items. The `tacaOverlay`
+line ends with how the bridge is connected: `off`, `files` or `pipe`.
 
 ## 14. App and lifecycle
 
@@ -558,7 +571,7 @@ runs under the fake ports in specs. The engine side calls only these:
 ```lua
 local app = Taca.App.new(ports, { version = "0.1.0" })
 app:start()                 -- idempotent: settings, save data, commands, views, AI events, self-test block
-app:stop()                  -- cancels a running sequence, closes the overlay, unsubscribes, hands the camera back; safe to call twice. Settings are written when they change, the save data when the game saves.
+app:stop()                  -- cancels a running sequence, closes the overlay, unsubscribes, closes the bridge, hands the camera back; safe to call twice. Settings are written when they change, the save data when the game saves.
 app:update(dtMs)            -- once per frame while the game runs
 app:draw()                  -- once per frame, also while the game is paused
 app:pointer(xPx, yPx)       -- cursor position in reference pixels (only matters under a cursor overlay)
@@ -567,7 +580,7 @@ app.services                -- section 9
 ```
 
 `name` is one of `Taca.InputRouter.INPUTS`: `primary` (the main click), `look`, `tool`,
-`wheel`, `board`, `stop`, `faster`, `slower`. `Taca.InputRouter`
+`wheel`, `board`, `stop`, `faster`, `slower`, `read`, `again`. `Taca.InputRouter`
 (`src/control/InputRouter.lua`, pure) decides what each means in the current context, mode and
 overlay and dispatches a command; nothing else maps inputs to commands (D7).
 
@@ -646,6 +659,7 @@ holds `spec/support/fake_ports.lua` to the same table, so specs and the game see
 | `RenderAdapter.lua` | `render` | shell-ui.md B |
 | `SoundAdapter.lua` | `sound` | shell-ui.md E |
 | `StorageAdapter.lua` | `storage` | state.md E |
+| `BridgeAdapter.lua` | `bridge` (its lifecycle closes the pipe on unload) | shell-ui.md F, state.md E |
 | `VehicleAdapter.lua` | `vehicle` (all but the tool axes) | control.md A, E, H |
 | `CameraAdapter.lua` | `camera` | control.md E |
 | `AssistAdapter.lua` | `assist` | control.md C, state.md A |
@@ -671,3 +685,45 @@ removed again; a global that two areas fill (a class table, the settings object)
 implements exactly what the ledger entry says, with the ledger's argument order, so a spec
 fails when adapter and ledger disagree. `spec/engine/integration_spec.lua` installs every area
 and runs the real listener, adapters and app together.
+
+## 17. Bridge and speech (`src/bridge/`)
+
+The wire format is `docs/PROTOCOL.md`; this section says who does what inside the mod.
+
+`Taca.Bridge` (`Bridge.lua`) is the mod's end of the bridge. `App:tick` calls
+`bridge:update(state)` inside `Taca.Safe.call`, also while the game is paused, so nothing the
+companion's files or pipe do can stop a frame (BRG-5). With no companion it reads the session
+file every 2 s and does nothing else. A companion is present while its session id or beat
+changed within the last 6 s; the first sighting only sets the baseline, so a file left behind
+by a companion that crashed is not taken for one that is running. While one is present the
+bridge opens the pipe (and tries again every 5 s), sends `hello` and the `commands` list,
+writes a `state` frame four times a second to the pipe and to `state.json`, and polls the
+command file ten times a second. A command runs through `services.dispatch` with source
+`bridge` or `voice`, exactly like a click, and is answered with an `ack` when it carried a
+request id (BRG-1, BRG-2).
+
+```
+bridge:isPresent() -> bool        bridge:status() -> "off" | "files" | "pipe"
+bridge:emit(event) -> bool        -- numbered, kept in the last 16, sent once; false with no companion
+bridge:update(state)              bridge:stop()
+Taca.Bridge.parseCommand(raw) -> { id, req, name, source, args, valid }
+```
+
+`Taca.Speech` (`Speech.lua`) decides what is said and sends each line as a `say` event; the
+companion only speaks it. `speech:enabled()` is true while the `speech.enabled` setting is on
+and a companion is present; otherwise nothing is sent and the speech commands answer
+`disabled`. What is said (SPK-1..3):
+
+| When | Kind | Words |
+|---|---|---|
+| a notice appears (`Toasts:onShow`) | `toast` | the notice's string |
+| a command the player ran succeeds | `result` | the command's string; nothing for repeatable commands, speech commands, screens opening and steps a sequence runs itself |
+| the hint bar shows an outcome (`HintBar:onShow`): a refusal, a finished or failed sequence | `result` | the line shown |
+| a work sequence reaches a new step | `step` | the hint bar's step line |
+| the Farm Board opens | `board` | `speech.board` with `services.boardCounts()` |
+| "Read this" | `read` | the element under the pointer (`Overlays:describeAt`), else the hint line, else the mouse mode |
+| "Say again" | `again` | the last line, as a new event |
+
+Speech reads the `speak` variant of a string and sends the `label` with it. The two inputs
+`read` and `again` (`TACA_READ`, `TACA_AGAIN`) work in every state and under every Taca
+screen, not in the game's own menus (spike S10).

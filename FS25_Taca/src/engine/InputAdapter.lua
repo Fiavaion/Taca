@@ -21,6 +21,8 @@ InputAdapter.ACTIONS = {
     { action = "TACA_STOP", input = "stop" },
     { action = "TACA_FASTER", input = "faster" },
     { action = "TACA_SLOWER", input = "slower" },
+    { action = "TACA_READ", input = "read" },
+    { action = "TACA_AGAIN", input = "again" },
 }
 
 -- control.md: Relative mouse movement. The game's own mouse factor for the look axes.

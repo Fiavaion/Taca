@@ -1,5 +1,5 @@
 -- Game-wide commands (PRD §4.1 "Game"), the overlays (ACT-1, BRD-1) and the speech commands
--- that M5-M6 fill in. The speech ids are registered now so their positions stay stable.
+-- (SPK-2, SPK-3).
 
 local GameCommands = {}
 
@@ -30,26 +30,22 @@ local function timeStep(delta)
     end
 end
 
--- Until the bridge exists (M5) there is no speech service, and these say so.
+-- Speech needs the player's setting and a running companion program; with either missing
+-- these answer "disabled".
 local function speech(reg, services, id, icon, method)
-    local function available()
-        if services.speech == nil then
-            return false, "disabled"
-        end
-        return true
-    end
     reg:register({
         id = id,
         group = "speech",
         icon = icon,
         string = "cmd." .. id,
         context = "any",
-        canRun = available,
-        run = function()
-            local ok, reason = available()
-            if not ok then
-                return false, reason
+        canRun = function()
+            if not services.speech:enabled() then
+                return false, "disabled"
             end
+            return true
+        end,
+        run = function()
             return services.speech[method](services.speech)
         end,
     })
@@ -150,7 +146,21 @@ function GameCommands.register(reg, services)
 
     speech(reg, services, "speech.again", "speech_again", "again")
     speech(reg, services, "speech.read", "speech_read", "read")
-    speech(reg, services, "voice.listen", "voice_listen", "listen")
+
+    -- Voice commands need the listener in the companion program, which this build does not
+    -- have: the command keeps its place and answers "disabled".
+    local function noListener()
+        return false, "disabled"
+    end
+    reg:register({
+        id = "voice.listen",
+        group = "speech",
+        icon = "voice_listen",
+        string = "cmd.voice.listen",
+        context = "any",
+        canRun = noListener,
+        run = noListener,
+    })
 end
 
 Taca.GameCommands = GameCommands

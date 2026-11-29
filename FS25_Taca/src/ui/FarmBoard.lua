@@ -48,16 +48,10 @@ end
 
 function FarmBoard:buildBoard(pageSize, state)
     local services = self.services
-    local ports = services.ports
-    local rules = ports.fields.rules()
-    local advice = {}
-    for _, snapshot in ipairs(services.scanner:results()) do
-        advice[#advice + 1] = Taca.FieldAdvice.suggest(snapshot, rules)
-    end
     return Taca.BoardModel.build({
         attention = services.attention:items(),
         jobs = services.jobs:list(),
-        advice = Taca.FieldAdvice.sort(advice),
+        advice = services.advice(),
         vehicles = services.vehicles(),
         pages = self.pages,
         favourites = services.fleet:favourites(),

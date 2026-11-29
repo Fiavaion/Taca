@@ -20,6 +20,8 @@ local function inputActions()
         "TACA_STOP",
         "TACA_FASTER",
         "TACA_SLOWER",
+        "TACA_READ",
+        "TACA_AGAIN",
         "AXIS_LOOK_LEFTRIGHT_VEHICLE",
         "AXIS_LOOK_UPDOWN_VEHICLE",
         "AXIS_LOOK_LEFTRIGHT_PLAYER",

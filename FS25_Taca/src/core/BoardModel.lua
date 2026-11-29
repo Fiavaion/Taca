@@ -180,6 +180,22 @@ function BoardModel.build(input)
     }
 end
 
+-- How many cards each column holds over all its pages, as spoken when the board opens
+-- (SPK-1). Takes the same `attention`, `jobs` and `advice` as `build`.
+function BoardModel.counts(input)
+    local upcoming = 0
+    for _, advice in ipairs(input.advice or {}) do
+        if advice.action ~= "wait" then
+            upcoming = upcoming + 1
+        end
+    end
+    return {
+        attention = #(input.attention or {}),
+        working = #(input.jobs or {}),
+        next = upcoming,
+    }
+end
+
 -- The page "More" moves to: the next one, or back to the first after the last. Returns the
 -- number only; the caller keeps the page state and rebuilds the board.
 function BoardModel.nextPage(board, columnId)

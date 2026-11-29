@@ -283,4 +283,23 @@ describe("FieldAdvice", function()
             assert.same({}, Taca.FieldAdvice.sort({}))
         end)
     end)
+
+    describe("fromScans", function()
+        it("gives one advice per scanned field, most urgent first", function()
+            local list = Taca.FieldAdvice.fromScans({
+                field({ id = 1, stage = "growing" }),
+                field({ id = 2, stage = "ready", crop = "WHEAT" }),
+                field({ id = 3, stage = "withered" }),
+            }, ALL_RULES)
+            local got = {}
+            for index, advice in ipairs(list) do
+                got[index] = advice.fieldId .. ":" .. advice.action
+            end
+            assert.same({ "2:harvest", "3:cultivate", "1:wait" }, got)
+        end)
+
+        it("is empty before any field has been scanned", function()
+            assert.same({}, Taca.FieldAdvice.fromScans({}, ALL_RULES))
+        end)
+    end)
 end)

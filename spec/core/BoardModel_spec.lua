@@ -668,4 +668,22 @@ describe("BoardModel", function()
             )
         end)
     end)
+
+    describe("counts (SPK-1)", function()
+        it("counts every card of each column, over all pages", function()
+            local advice = {
+                { fieldId = 1, action = "harvest" },
+                { fieldId = 2, action = "wait" },
+                { fieldId = 3, action = "plough" },
+            }
+            assert.same(
+                { attention = 7, working = 1, next = 2 },
+                Taca.BoardModel.counts({ attention = items(7), jobs = { job(1) }, advice = advice })
+            )
+        end)
+
+        it("is three zeros for an empty farm", function()
+            assert.same({ attention = 0, working = 0, next = 0 }, Taca.BoardModel.counts({}))
+        end)
+    end)
 end)

@@ -9,7 +9,7 @@ App.SAVE_VERSION = 1
 
 -- Spikes answered from documentation only. They are listed in the self-test block until a
 -- person has run the in-game check in docs/spikes/ (PRD D18).
-App.PENDING_CHECKS = { "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S11", "S12" }
+App.PENDING_CHECKS = { "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12" }
 
 -- How often the slower readings are refreshed, in milliseconds (D13). Worker stops arrive
 -- as events (BRD-9); these only keep the lists and gauges current.
@@ -68,6 +68,23 @@ function App.new(ports, options)
     services.vehicles = function()
         return self.vehicles
     end
+    -- What each scanned field needs next, most urgent first.
+    services.advice = function()
+        return Taca.FieldAdvice.fromScans(services.scanner:results(), ports.fields.rules())
+    end
+    services.boardCounts = function()
+        return Taca.BoardModel.counts({
+            attention = services.attention:items(),
+            jobs = services.jobs:list(),
+            advice = services.advice(),
+        })
+    end
+    -- The hint bar's line, for "Read this" (SPK-2). Only asked for once the app has started.
+    services.hint = function()
+        return self.hintBar:current()
+    end
+    services.bridge = Taca.Bridge.new(services, { version = self.version })
+    services.speech = Taca.Speech.new(services)
     self.services = services
     return self
 end
@@ -136,8 +153,17 @@ local function wireEvents(self)
     local ports = self.ports
     local hintBar = self.hintBar
 
+    local speech = services.speech
     services.registry:onResult(function(result)
         hintBar:onResult(result)
+        speech:onResult(result)
+    end)
+    -- SPK-1: what is shown is also said, in the same words.
+    hintBar:onShow(function(line)
+        speech:say("result", line.stringId, line.args)
+    end)
+    services.toasts:onShow(function(toast)
+        speech:say("toast", toast.stringId, toast.args, toast.urgent)
     end)
     services.sequencer:onFinish(function(info)
         hintBar:onSequenceFinish(info)
@@ -269,6 +295,7 @@ function App:stop()
     services.sequencer:cancel()
     services.overlays:close()
     self.ports.ai.unsubscribe()
+    services.bridge:stop()
     -- Hand the camera and mouse wheel back, whatever mode the player was in.
     self.driveLoop:leave()
 end
@@ -344,6 +371,8 @@ function App:tick(state)
         return ports.fields.scan(field.id)
     end)
     services.toasts:update(nowMs)
+    -- BRG-5: whatever the companion's files or pipe do, the game carries on.
+    Taca.Safe.call("bridge.update", services.bridge.update, services.bridge, state)
 end
 
 function App:update(dtMs)
@@ -359,6 +388,7 @@ function App:update(dtMs)
     self.footLoop:update(state)
     services.overlays:update(dtMs, state)
     self.hintBar:update(dtMs, state)
+    services.speech:update()
     self:tick(state)
 end
 
@@ -386,6 +416,7 @@ function App:pointer(xPx, yPx)
         return
     end
     self.router:setPointer(xPx, yPx)
+    self.services.speech:pointer(xPx, yPx)
     self.services.overlays:pointer(xPx, yPx)
 end
 

@@ -630,6 +630,13 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Evidence: farmhand/scripts/Transport.lua:53, :262-300, :302-354, :218-226; farmhand/PROTOCOL.md
 - Notes: Reads are XML only; `deleteFile` is restricted to `modSettings/<mod>/`.
 
+### fileExists and deleteFile
+- Signature: `fileExists(path)`; `deleteFile(path)`, both plain globals in the mod environment
+- Returns: boolean; nothing
+- Status: VERIFIED
+- Evidence: farmhand/scripts/Transport.lua:114-115, :309-311, :350 (MIT, FlowKits); vdTelemetry/vdTelemetry/VDTelemetry.lua:383, :479-480, :707-708
+- Notes: A mod may delete only inside `modSettings/<modName>/` (vdTelemetry comment at :383). AutoDrive and Courseplay reach `deleteFile` through `getfenv(0)` for files elsewhere (autoDrive/scripts/Manager/RoutesManager.lua:75, courseplay/scripts/courseManager/FileSystem.lua:84); Taca does not. Taca deletes one file, `modSettings/FS25_Taca/bridge/command.xml`, with each call behind a `type(...) == "function"` test and `Taca.Safe.call`. In-game check: spike S9, step 4.
+
 ### JSON
 - Signature: no engine JSON; use `Json` from vdTelemetry (MIT)
 - Returns: n/a

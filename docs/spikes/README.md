@@ -21,10 +21,10 @@ the spikes still pending.
 | S6 | Worker stop reasons arrive typed? | Yes, by message class | [S6](S6-worker-messages.md) |
 | S7 | Cost of scanning all fields? | One sample per field per call; real cost unknown | [S7](S7-field-scan-cost.md) |
 | S8 | Send a parked vehicle to a field? | Not shown; "Send worker" stays off | [S8](S8-send-worker.md) |
+| S9 | Do the pipe and the files work on the target PC? | Both are in a shipped MIT mod; untested here | [S9](S9-bridge-transport.md) |
+| S10 | Can the game's own menus be read aloud? | Unknown; "Read this" covers Taca's screens only | [S10](S10-read-game-menus.md) |
 | S11 | Which buttons, and who owns the wheel? | Right, middle and one side button; wheel by mouse events | [S11](S11-mouse-buttons.md) |
 | S12 | How fast is the edit–run loop? | One command; auto-loading a save unconfirmed | [S12](S12-dev-loop.md) |
-
-S9 and S10 belong to M5 and are written when M5 is built.
 
 ## How to run a check
 
@@ -88,3 +88,18 @@ These follow from the evidence but change something the PRD says or leaves open.
 15. **Lime, weeds and fertiliser pick different machines.** A tool that takes lime is a
     spreader, one that takes herbicide is a sprayer, and manure spreaders and slurry tankers
     only fertilise. Before, a lime card could offer a manure spreader.
+16. **"Read this" and "Say again" have no default button.** Each is an action the player
+    binds once in the game's controls menu (`Taca: read this aloud`, `Taca: say again`). The
+    second side button of the mouse is the natural home for "Read this", but its binding
+    name could not be found in any reference, so it is not guessed (S11 settles it). "Say
+    again" is also on the "All actions" screen; "Read this" cannot be, because the pointer
+    has to stay on what is read.
+17. **What is spoken.** Every notice; the name of a command the player ran; the reason a
+    command could not run, in the words the hint bar shows; each step of a work sequence;
+    the three Farm Board counts when it opens. Not spoken: speed steps, Stop, screens
+    opening and closing, and the steps a sequence runs by itself. If that is too much or too
+    little, it is one table in `Speech.lua`.
+18. **Speech needs the companion program and the "Speak aloud" setting.** With either
+    missing, the two speech commands are dimmed and answer "Turned off".
+19. **"Listen" (voice commands) is in its place on the "All actions" screen, dimmed**, until
+    the voice milestone is built.

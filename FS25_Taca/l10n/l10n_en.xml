@@ -8,5 +8,7 @@
         <text name="input_TACA_STOP" text="Taca: stop"/>
         <text name="input_TACA_FASTER" text="Taca: faster"/>
         <text name="input_TACA_SLOWER" text="Taca: slower"/>
+        <text name="input_TACA_READ" text="Taca: read this aloud"/>
+        <text name="input_TACA_AGAIN" text="Taca: say again"/>
     </texts>
 </l10n>

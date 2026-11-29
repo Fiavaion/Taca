@@ -42,6 +42,9 @@ function Helper.new(options)
     services.vehicles = function()
         return ports.fleet.list()
     end
+    services.advice = function()
+        return Taca.FieldAdvice.fromScans(services.scanner:results(), ports.fields.rules())
+    end
     services.overlays = Taca.Overlays.new(services)
     services.dispatch = function(id, args, source)
         ctx.calls[#ctx.calls + 1] = {

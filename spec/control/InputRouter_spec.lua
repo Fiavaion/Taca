@@ -216,15 +216,39 @@ describe("InputRouter", function()
                     assert.equals(expected.used, used)
                 end)
             end
+
+            -- SPK-2, SPK-3: the speech buttons mean the same everywhere except in the game's
+            -- own menus, which Taca cannot read.
+            for input, command in pairs({ read = "speech.read", again = "speech.again" }) do
+                it(input .. " is the speech button in every state but the game's menu", function()
+                    rowDef.setup()
+                    local used = ctx.app:input(input)
+                    if rowDef.name == "game menu open" then
+                        assert.same({}, dispatched)
+                        assert.is_false(used)
+                    else
+                        assert.same({ command }, dispatched)
+                        assert.is_true(used)
+                    end
+                end)
+            end
         end)
     end
 
     it("lists exactly the inputs the engine can send", function()
         AppHelper.new({ start = false })
-        assert.same(
-            { "primary", "look", "tool", "wheel", "board", "stop", "faster", "slower" },
-            Taca.InputRouter.INPUTS
-        )
+        assert.same({
+            "primary",
+            "look",
+            "tool",
+            "wheel",
+            "board",
+            "stop",
+            "faster",
+            "slower",
+            "read",
+            "again",
+        }, Taca.InputRouter.INPUTS)
     end)
 
     describe("Stop (CTL-3)", function()

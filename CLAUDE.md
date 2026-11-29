@@ -62,7 +62,7 @@ guess, never assume. A design decision changes in `docs/PRD.md` first, then in c
 - Toolchain on this PC: Lua 5.1 + LuaRocks + `busted` in `D:\Tools\lua51`, StyLua in
   `D:\Tools\stylua`, the Luau compiler (the game's dialect) in `D:\Tools\luau`.
 - **The gate, one command:** `tools\check.ps1` — StyLua check, Luau syntax check of every mod
-  file, then `busted`. `tools\check.ps1 -Fix` reformats first. Scope a run with
+  file, `busted`, then the companion's `pytest` (`python -m pytest companion -q` on its own). `tools\check.ps1 -Fix` reformats first. Scope a run with
   `tools\check.ps1 -Spec spec\core\Sequencer_spec.lua`.
 - In-game loop: `tools\dev.ps1` (pack → deploy → launch → tail log).
 - Mod code must be valid in both Lua 5.1 and Luau; `docs/ARCHITECTURE.md` §1 lists the rules.
