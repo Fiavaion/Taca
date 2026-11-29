@@ -52,6 +52,20 @@ Entry format:
 **Prevention:** Same rule for any generated code with escapes; run the formatter and the syntax check straight after a patch.
 **Location:** spec/support/fake_ports.lua · **Impact:** low
 
+#### LESSON-PROC-001: "There is no such file" was said from a listing that hides dot-folders
+**Problem:** The debt log and the status notes said the repository had no CI workflow. One had been committed in `fedc632` and GitHub had been refusing its runs.
+**Root cause:** The claim was made from `ls`, which does not show `.github`, and nobody looked at the Actions tab after the first push.
+**Fix:** The workflow was replaced with the approved one and the debt entry corrected.
+**Prevention:** Before writing that something does not exist, ask git (`git ls-files <path>`), and after a first push look at `gh run list`.
+**Location:** TECHNICAL_DEBT.md TD-002, .github/workflows/ci.yml · **Impact:** med
+
+#### LESSON-BUILD-002: Windows PowerShell 5.1 stops a script when a tool's error text is redirected
+**Problem:** `tools\setup.ps1` died at pip's first warning, and `tools\check.ps1` would have died at the first Lua syntax error instead of reporting it.
+**Root cause:** With `$ErrorActionPreference = "Stop"`, 5.1 turns every redirected stderr line of a program into a terminating error, also when it is the caller that redirects. PowerShell 7 does not, so it passed there.
+**Fix:** Tools are judged by exit code only, with the preference set to "Continue" around them and the exit code preset so that "nothing ran" is a failure.
+**Prevention:** Try every script in `powershell` (5.1) as well as `pwsh`, once with `2>&1` on the call and once with a tool that fails.
+**Location:** tools/setup.ps1 `Invoke-Step`, tools/check.ps1 · **Impact:** med
+
 #### LESSON-TEST-002: Windows refuses a read while another thread renames over the file
 **Problem:** A heartbeat test failed now and then with PermissionError.
 **Root cause:** The test read `session.xml` at the instant the 10 ms heartbeat replaced it.

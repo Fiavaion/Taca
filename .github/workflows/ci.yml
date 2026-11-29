@@ -1,41 +1,57 @@
-name: ci
+# The gate on every push to main and every pull request: the same tools\check.ps1 a developer runs, on a clean Windows
+# machine, with the toolchain installed by the same tools\setup.ps1. Then the mod is packed
+# and the ZIP kept as a build artifact.
+#
+# The steps run in Windows PowerShell 5.1, the one every Windows PC has. Actions are pinned
+# to a commit; the comment after each gives its release.
+name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: powershell
+
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  gate:
+    name: Gate and pack
+    runs-on: windows-2025
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - name: StyLua check
-        uses: JohnnyMorganz/stylua-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          version: "2.6.0"
-          args: --check FS25_Taca spec
+          persist-credentials: false
 
-      - name: Luau syntax check (the game's dialect)
-        run: |
-          curl -sSL -o luau.zip https://github.com/luau-lang/luau/releases/latest/download/luau-ubuntu.zip
-          unzip -q luau.zip -d luau
-          chmod +x luau/luau-compile
-          failed=0
-          while IFS= read -r file; do
-            ./luau/luau-compile --null "$file" || failed=1
-          done < <(find FS25_Taca -name '*.lua')
-          exit $failed
-
-      - uses: leafo/gh-actions-lua@v11
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          luaVersion: "5.1.5"
-      - uses: leafo/gh-actions-luarocks@v5
-      - name: Install busted
-        run: luarocks install busted
-      - name: Unit tests
-        run: busted
+          python-version: "3.11"
+
+      - name: Choose the tool folder
+        run: '"TACA_TOOLS=$env:RUNNER_TEMP\taca-tools" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append'
+
+      - name: Install the toolchain (tools\setup.ps1)
+        run: .\tools\setup.ps1
+
+      - name: Gate (tools\check.ps1)
+        run: .\tools\check.ps1
+
+      - name: Pack the mod
+        run: .\tools\pack.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FS25_Taca
+          path: .scratch/FS25_Taca.zip
+          if-no-files-found: error
+          retention-days: 30
