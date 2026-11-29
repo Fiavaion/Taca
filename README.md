@@ -40,8 +40,8 @@ worker, at the game's own wage.
 
 1. Build the mod ZIP: `tools\pack.ps1`. It writes `.scratch\FS25_Taca.zip`.
 2. Copy the ZIP into the game's `mods` folder
-   (`Documents\My Games\FarmingSimulator2025\mods`), or run `tools\dev.ps1`, which packs,
-   copies, starts the game and follows the log.
+   (`Documents\My Games\FarmingSimulator2025\mods`), or run `tools\dev.ps1 -Launch`, which
+   packs, copies, starts the game and follows the log.
 3. Switch the mod on for a save. Default mouse buttons: right = look, middle = Action Wheel,
    first side button = Farm Board. Everything else is bound in the game's controls menu,
    under the actions that start with "Taca".
@@ -69,8 +69,14 @@ and talks to the mod through files and a local pipe on the same PC. See
 The whole check is one command, `tools\check.ps1`: formatting (StyLua), a syntax check in the
 game's Lua dialect (Luau), the mod's tests (`busted` on Lua 5.1) and the companion's tests
 (`pytest`). It needs Lua 5.1 with `busted`, StyLua, the Luau compiler and Python 3.11 or
-newer. The script looks for the first three under `D:\Tools`; three environment variables
-named at its top point it elsewhere.
+newer. `tools\setup.ps1` installs all of them at fixed versions and says what is still
+missing; `tools\setup.ps1 -CheckOnly` only looks. The same two scripts run on every push to `main`
+(`.github/workflows/ci.yml`).
+
+For work at the game, [docs/FIRST-SESSION.md](docs/FIRST-SESSION.md) gives the order:
+set-up, the test save, the first load and the checks. `tools\log.ps1` prints what to read in
+the game's log after each run. `tools\reference.ps1` fetches the reference repositories that
+[docs/engine/](docs/engine/) cites, at the commits it cites.
 
 ## Licence
 

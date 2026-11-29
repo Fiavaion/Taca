@@ -539,7 +539,7 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: n/a
 - Status: PARTIAL
 - Evidence: autoDrive/scripts/AutoDrive.lua:164-168; courseplay/scripts/dev/ConsoleCommands.lua:72-88
-- Notes: Two names in the wild; check which exists in the target build. `-cheats` and `-skipStartVideos` are not found on disk. `tools/dev.ps1 -Savegame N` passes `-autoStartSavegameId N` on a cold launch; that the flag works outside a restart is inferred. In-game check: run `tools/dev.ps1 -GameExe <exe> -Savegame 1` and see whether the save loads without the menu.
+- Notes: Two names in the wild; check which exists in the target build. `-cheats` and `-skipStartVideos` are not found on disk. `tools/dev.ps1 -Savegame N` passes `-autoStartSavegameId N` on a cold launch; that the flag works outside a restart is inferred. In-game check: run `tools/dev.ps1 -Launch -Savegame 1` and see whether the save loads without the menu.
 
 ### In-game notifications
 - Signature: `g_currentMission:addIngameNotification(type, text)` with `FSBaseMission.INGAME_NOTIFICATION_OK/INFO/CRITICAL`; `g_currentMission:showBlinkingWarning(text, ms [, id])`; `g_currentMission.hud:addSideNotification(type, text, ms, sound)`
@@ -649,7 +649,7 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: n/a
 - Status: VERIFIED
 - Evidence: fsTools/src/fstools/pack.py:17-38; Steam app id 2300320 (config.py:5, cli.py:49-55)
-- Notes: Launch with `steam -applaunch 2300320`. `tools/pack.ps1` builds `.scratch/FS25_Taca.zip` with the same exclusions and forward-slash entry names, and fails without the icon. `tools/dev.ps1` packs, copies to `Documents/My Games/FarmingSimulator2025/mods`, launches `-GameExe` if given, and tails `log.txt` filtered to `[Taca]`, `Error:`, `LUA call stack:`; it stops with a message when the game folder does not exist.
+- Notes: Launch with `steam -applaunch 2300320`. `tools/pack.ps1` builds `.scratch/FS25_Taca.zip` with the same exclusions and forward-slash entry names, and fails without the icon. `tools/dev.ps1` packs, copies to `My Games/FarmingSimulator2025/mods` in the Documents folder, launches with `-Launch` or `-GameExe`, and tails `log.txt` filtered to `[Taca]`, `Error:`, `LUA call stack:`; it stops with a message when the game folder does not exist.
 
 ### TestRunner
 - Signature: `TestRunner_public.exe <zip> -g <gameDir> [--verbose]`
@@ -668,9 +668,16 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 ### Game log path and dev flags
 - Signature: log under `Documents/My Games/FarmingSimulator2025/log.txt`; `-cheats`, `-skipStartVideos`, game.xml `<development><controls>`
 - Returns: n/a
+- Status: PARTIAL
+- Evidence: the game folder name `Documents/My Games/FarmingSimulator2025` with `mods/` and `log.txt`: fsTools/src/fstools/config.py:17-20, :111-120. The key `game.development.controls` in `game.xml` in that folder: autoDrive/scripts/AutoDrive.lua:199-205 (reads it with `getXMLBool`). The launch flags: none on disk.
+- Notes: That `controls` = true is what lets commands be typed in the console is not shown by any reference. `tools/setup.ps1 -EnableConsole` sets it (with a backup copy); `tools/paths.ps1` takes the Documents folder from Windows, since it may be redirected. Install folder `steamapps/common/Farming Simulator 25` holding `FarmingSimulator2025.exe`: fsTools config.py:91-101.
+
+### Game program location on Windows
+- Signature: `tools/paths.ps1` `Get-TacaGameExe`: `TACA_GAME_EXE`, then uninstall registry entries named "Farming Simulator 25*" (`InstallLocation`), then each Steam library's `steamapps/common/Farming Simulator 25/FarmingSimulator2025.exe`
+- Returns: the path or nothing
 - Status: UNVERIFIED
-- Evidence: none on disk
-- Notes: Confirm in game.
+- Evidence: folder and file name only (fsTools config.py:91-101, Linux paths). The registry entry name and the Steam library list file are Windows conventions, not read from a reference.
+- Notes: In-game check: `tools/setup.ps1 -CheckOnly` names the right program on the game PC. `-GameExe` bypasses the search.
 
 ---
 
@@ -682,8 +689,9 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 | Click capture | UNVERIFIED | click through an open wheel |
 | Saving trigger | UNVERIFIED (`game.save` returns `not_supported`) | print the "save" methods of `g_savegameController` and `g_currentMission` |
 | Game version global | UNVERIFIED (`info().gameVersion` is nil) | print every `_G` key containing "version" |
-| Dev flags and log path | UNVERIFIED | launch with the flags |
-| `-autoStartSavegameId` on a cold launch | PARTIAL | `tools/dev.ps1 -GameExe <exe> -Savegame 1` |
+| Dev flags and log path | PARTIAL | launch with the flags; `tools/setup.ps1 -EnableConsole`, then type `tacaCheck` in the console |
+| Game program location | UNVERIFIED | `tools/setup.ps1 -CheckOnly` names the right program |
+| `-autoStartSavegameId` on a cold launch | PARTIAL | `tools/dev.ps1 -Launch -Savegame 1` |
 | getTimeSec unit and pause behaviour | PARTIAL | pause 10 s with the board open; a toast must still time out |
 | Pause listener first call; `setManualPause` read-back | PARTIAL | `tacaRun game.pause` twice and read `isPaused` in `tacaDump` |
 | Iterating `g_modIsLoaded` | PARTIAL | `tacaDump` mod list equals the mods screen |

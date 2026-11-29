@@ -28,9 +28,12 @@ the spikes still pending.
 
 ## How to run a check
 
-1. `tools\dev.ps1` packs the mod, copies it to the game's `mods` folder, starts the game and
-   follows the log. Load a **test save**, never a real one.
-2. Open the developer console and use the Taca commands: `tacaCheck` (runs the built-in
+1. `tools\dev.ps1 -Launch` packs the mod, copies it to the game's `mods` folder, starts the
+   game and follows the log. Load a **test save**, never a real one. After the run,
+   `tools\log.ps1` prints the lines to read. The order of the checks, and what the test
+   save needs, is in [FIRST-SESSION.md](../FIRST-SESSION.md).
+2. Open the developer console (`tools\setup.ps1 -EnableConsole` switches it on in
+   `game.xml`) and use the Taca commands: `tacaCheck` (runs the built-in
    checks and logs PASS / FAIL / SKIP per item), `tacaList` (every command and whether it can
    run now), `tacaRun <id> [key=value]`, `tacaOverlay` (mode, mouse, steering axis, speed
    setpoint on screen), `tacaDump` (writes the state to `modSettings/FS25_Taca/diag/state.txt`).

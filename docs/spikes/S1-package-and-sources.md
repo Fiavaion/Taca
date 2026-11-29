@@ -24,7 +24,7 @@ Evidence: `docs/engine/shell-ui.md` section A and "Packing and deploy".
 
 1. Install the game. Record its build (Steam, GIANTS or Microsoft Store) and version in
    `CLAUDE.local.md`.
-2. Run `tools\dev.ps1`. In the mod list Taca appears with its icon and can be switched on.
+2. Run `tools\dev.ps1 -Launch`. In the mod list Taca appears with its icon and can be switched on.
 3. Load the test save. `log.txt` must contain `[Taca]` lines from `self-test begin` to
    `self-test end: OK`, with no `Error:` or `LUA call stack:` line.
 4. Note the game version the log prints at the top; put it in `README.md` as the tested version.

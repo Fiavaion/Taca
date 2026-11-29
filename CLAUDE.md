@@ -59,15 +59,23 @@ guess, never assume. A design decision changes in `docs/PRD.md` first, then in c
 12. All user-facing text comes from the string table; every UI string has a `speak` variant.
 
 # Build & Test
-- Toolchain on this PC: Lua 5.1 + LuaRocks + `busted` in `D:\Tools\lua51`, StyLua in
-  `D:\Tools\stylua`, the Luau compiler (the game's dialect) in `D:\Tools\luau`.
+- Toolchain: Lua 5.1 + LuaRocks + `busted` (`lua51\`), StyLua (`stylua\`) and the Luau
+  compiler, the game's dialect (`luau\`), under one folder: `TACA_TOOLS` if set, else
+  `D:\Tools` on a PC with a fixed D: drive, else `C:\Tools`. `tools\setup.ps1` installs what
+  is missing at pinned versions; `tools\setup.ps1 -CheckOnly` reports the toolchain and what
+  the game loop will find (game program, game folder, developer console).
 - **The gate, one command:** `tools\check.ps1` — StyLua check, Luau syntax check of every mod
   file, `busted`, then the companion's `pytest` (`python -m pytest companion -q` on its own). `tools\check.ps1 -Fix` reformats first. Scope a run with
   `tools\check.ps1 -Spec spec\core\Sequencer_spec.lua`.
-- In-game loop: `tools\dev.ps1` (pack → deploy → launch → tail log).
+- In-game loop: `tools\dev.ps1 -Launch` (pack → deploy → launch → tail log), then
+  `tools\log.ps1` for the rule 7 report. The order of work at the game: `docs/FIRST-SESSION.md`.
+- `tools\reference.ps1` fetches the reference repositories into `.scratch\reference\` at the
+  commits `docs/engine/*.md` cites; they are not in git.
+- CI (`.github/workflows/ci.yml`) runs `tools\setup.ps1`, `tools\check.ps1` and
+  `tools\pack.ps1` on every push to `main` and every pull request.
 - Mod code must be valid in both Lua 5.1 and Luau; `docs/ARCHITECTURE.md` §1 lists the rules.
-- Game log: `%USERPROFILE%\Documents\My Games\FarmingSimulator2025\log.txt`, overwritten on
-  each launch.
+- Game log: `My Games\FarmingSimulator2025\log.txt` in the Documents folder (which may be
+  inside OneDrive; `tools\paths.ps1` asks Windows), overwritten on each launch.
 
 # Testing
 - Three layers: `busted` specs for `src/core/` (run by Claude); the self-test block and

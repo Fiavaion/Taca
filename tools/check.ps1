@@ -6,8 +6,8 @@
       tools\check.ps1                 all four steps
       tools\check.ps1 -Spec spec\core run only matching specs (path or file); skips the companion
       tools\check.ps1 -Fix            reformat with StyLua first
-    Tool locations default to D:\Tools and can be overridden with the environment variables
-    TACA_LUA_BIN, TACA_STYLUA and TACA_LUAU_COMPILE.
+    The tools are looked for under one folder: TACA_TOOLS if set, else D:\Tools on a PC with
+    a fixed D: drive, else C:\Tools. tools\setup.ps1 installs them there.
 #>
 param(
     [string]$Spec = "",
@@ -18,10 +18,21 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
-$luaBin = if ($env:TACA_LUA_BIN) { $env:TACA_LUA_BIN } else { "D:\Tools\lua51\bin" }
-$stylua = if ($env:TACA_STYLUA) { $env:TACA_STYLUA } else { "D:\Tools\stylua\stylua.exe" }
-$luauCompile = if ($env:TACA_LUAU_COMPILE) { $env:TACA_LUAU_COMPILE } else { "D:\Tools\luau\luau-compile.exe" }
+. (Join-Path $PSScriptRoot "paths.ps1")
+$tools = Get-TacaTools
+$luaBin = $tools.LuaBin
+$stylua = $tools.StyLua
+$luauCompile = $tools.LuauCompile
+foreach ($tool in @($tools.Busted, $stylua, $luauCompile)) {
+    if (-not (Test-Path -LiteralPath $tool)) {
+        Write-Error "check: $tool is missing. Run tools\setup.ps1 (it installs the toolchain under $($tools.Root))."
+        exit 1
+    }
+}
 
+# From here on only tools run, each judged by its exit code. Windows PowerShell 5.1 would
+# otherwise stop the script at a tool's first error line whenever the caller redirects it.
+$ErrorActionPreference = "Continue"
 $failed = @()
 
 Write-Host "== StyLua =="
@@ -33,24 +44,23 @@ Write-Host "== Luau syntax (the game's dialect) =="
 $luaFiles = Get-ChildItem -Path FS25_Taca -Recurse -Filter *.lua
 $luauBad = 0
 foreach ($file in $luaFiles) {
-    $out = & $luauCompile --null $file.FullName 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        $luauBad++
-        Write-Host $out
-    }
+    # Only the "Compiled ..." line is dropped; the compiler's error names the file and line.
+    & $luauCompile --null $file.FullName | Out-Null
+    if ($LASTEXITCODE -ne 0) { $luauBad++ }
 }
 Write-Host "$($luaFiles.Count) files, $luauBad failed"
 if ($luauBad -gt 0) { $failed += "luau" }
 
 Write-Host "== busted (Lua 5.1) =="
 $env:PATH = "$luaBin;$env:PATH"
-if ($Spec) { & "$luaBin\busted.bat" $Spec } else { & "$luaBin\busted.bat" }
+if ($Spec) { & $tools.Busted $Spec } else { & $tools.Busted }
 if ($LASTEXITCODE -ne 0) { $failed += "busted" }
 
 if (-not $Spec) {
     Write-Host "== companion (pytest) =="
-    & python -m pytest companion -q
-    if ($LASTEXITCODE -ne 0) { $failed += "pytest" }
+    $python = Get-TacaPython
+    if ($python) { & $python.Exe -m pytest companion -q } else { Write-Host "no Python 3.11 or newer: run tools\setup.ps1" }
+    if (-not $python -or $LASTEXITCODE -ne 0) { $failed += "pytest" }
 }
 
 if ($failed.Count -gt 0) {
