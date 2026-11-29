@@ -31,8 +31,4 @@ function Safe.failures()
     return Taca.Util.sortedKeys(reported)
 end
 
-function Safe.reset()
-    reported = {}
-end
-
 Taca.Safe = Safe

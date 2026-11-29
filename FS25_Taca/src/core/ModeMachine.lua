@@ -5,7 +5,14 @@ local ModeMachine = {}
 ModeMachine.__index = ModeMachine
 
 local VEHICLE_MODES = { drive = true, look = true, tool = true }
-local OVERLAYS = { wheel = true, board = true, picker = true, resume = true, settings = true }
+local OVERLAYS = {
+    wheel = true,
+    board = true,
+    picker = true,
+    resume = true,
+    settings = true,
+    actions = true,
+}
 
 function ModeMachine.new(options)
     local self = setmetatable({}, ModeMachine)
@@ -26,10 +33,6 @@ end
 
 function ModeMachine:overlay()
     return self.currentOverlay
-end
-
-function ModeMachine:contextName()
-    return self.context
 end
 
 function ModeMachine:onChange(fn)
@@ -159,14 +162,6 @@ function ModeMachine:steersWithMouse(assistActive)
         and self.currentMode == "drive"
         and self.currentOverlay == nil
         and assistActive ~= true
-end
-
-function ModeMachine:looksWithMouse()
-    return self.currentOverlay == nil and (self.context == "foot" or self.currentMode == "look")
-end
-
-function ModeMachine:toolWithMouse()
-    return self.currentMode == "tool" and self.currentOverlay == nil
 end
 
 -- CTL-9: modes persist per savegame. Tool is saved as drive.

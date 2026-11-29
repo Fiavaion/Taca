@@ -165,6 +165,13 @@ function World:advance(ms)
     end
 end
 
+-- The game saves: every listener the mod registered runs, as the storage adapter's hook would.
+function World:gameSave()
+    for index = 1, #self.saveListeners do
+        self.saveListeners[index]()
+    end
+end
+
 function World:setMouse(dx, dy)
     self.mouse.dx = dx
     self.mouse.dy = dy or 0
@@ -242,6 +249,28 @@ local function eachTarget(vehicle, toolId, capability, fn)
     return true
 end
 
+-- Tip, pipe and cover act on one tool: the selected one if it can, else the first that can.
+local function firstTarget(vehicle, capability, fn)
+    if vehicle == nil then
+        return false, "no_vehicle"
+    end
+    if #vehicle.tools == 0 then
+        return false, "no_tool"
+    end
+    local chosen = nil
+    for index = 1, #vehicle.tools do
+        local tool = vehicle.tools[index]
+        if tool[capability] and (chosen == nil or tool.selected) then
+            chosen = tool
+        end
+    end
+    if chosen == nil then
+        return false, "not_supported"
+    end
+    fn(chosen)
+    return true
+end
+
 function FakePorts.new()
     local world = setmetatable({
         nowMs = 0,
@@ -261,8 +290,12 @@ function FakePorts.new()
         pending = {},
         mouse = { dx = 0, dy = 0 },
         cursor = false,
-        wheelCaptured = false,
         lookEnabled = true,
+        zoomEnabled = true,
+        menuOpen = false,
+        log = {},
+        console = {},
+        saveListeners = {},
         settings = {},
         save = nil,
         diag = {},
@@ -272,6 +305,7 @@ function FakePorts.new()
         minute = 480,
         foldDelayMs = 0,
         blocked = {},
+        supports = { save = false, showField = false, sendWorker = false },
         enterTarget = nil,
         saves = 0,
         walk = { forward = 0, run = false },
@@ -299,7 +333,8 @@ function FakePorts.new()
         end,
         stepTimeScale = function(delta)
             world:record("game.stepTimeScale", delta)
-            local steps = { 1, 2, 3, 5, 10, 15, 30, 60, 120 }
+            -- GameAdapter.TIME_STEPS
+            local steps = { 1, 2, 5, 15, 30, 60, 120 }
             local at = 1
             for index = 1, #steps do
                 if steps[index] == world.timeScale then
@@ -310,8 +345,14 @@ function FakePorts.new()
             world.timeScale = steps[at]
             return true
         end,
+        canSave = function()
+            return world.supports.save
+        end,
         save = function()
             world:record("game.save")
+            if not world.supports.save then
+                return false, "not_supported"
+            end
             if world.blocked.save then
                 return false, "busy"
             end
@@ -325,7 +366,24 @@ function FakePorts.new()
             return copy(world.mods)
         end,
         context = function()
-            return world.context
+            return world.menuOpen and "menu" or world.context
+        end,
+        info = function()
+            return {
+                modVersion = "0.0.0-test",
+                gameVersion = "fake",
+                hooks = {},
+                actions = {},
+                specializations = {},
+            }
+        end,
+        log = function(line)
+            world.log[#world.log + 1] = line
+        end,
+        registerConsole = function(name, help, fn)
+            world:record("game.registerConsole", name)
+            world.console[name] = { help = help, fn = fn }
+            return true
         end,
     }
 
@@ -379,15 +437,6 @@ function FakePorts.new()
             vehicle.targetDirection = 0
             vehicle.speedKph = 0
             vehicle.cruiseOn = false
-            return true
-        end,
-        setCruise = function(on)
-            world:record("vehicle.setCruise", on)
-            local vehicle = world:vehicle()
-            if vehicle == nil then
-                return false, "no_vehicle"
-            end
-            vehicle.cruiseOn = on
             return true
         end,
         setLights = function(on)
@@ -498,19 +547,19 @@ function FakePorts.new()
         end,
         toggleTip = function()
             world:record("tool.toggleTip")
-            return eachTarget(world:vehicle(), "all", "canTip", function(tool)
+            return firstTarget(world:vehicle(), "canTip", function(tool)
                 tool.tipping = not tool.tipping
             end)
         end,
         togglePipe = function()
             world:record("tool.togglePipe")
-            return eachTarget(world:vehicle(), "all", "hasPipe", function(tool)
+            return firstTarget(world:vehicle(), "hasPipe", function(tool)
                 tool.pipeOut = not tool.pipeOut
             end)
         end,
         toggleCover = function()
             world:record("tool.toggleCover")
-            return eachTarget(world:vehicle(), "all", "hasCover", function(tool)
+            return firstTarget(world:vehicle(), "hasCover", function(tool)
                 tool.coverOpen = not tool.coverOpen
             end)
         end,
@@ -573,7 +622,10 @@ function FakePorts.new()
         toggleLines = function()
             world:record("assist.toggleLines")
             local vehicle = world:vehicle()
-            if vehicle == nil or not vehicle.assistAvailable then
+            if vehicle == nil then
+                return false, "no_vehicle"
+            end
+            if not vehicle.assistAvailable then
                 return false, "assist_unavailable"
             end
             vehicle.assistLines = not vehicle.assistLines
@@ -634,12 +686,21 @@ function FakePorts.new()
         end,
         setWalk = function(forward, run)
             world:record("player.setWalk", forward, run)
+            if world.context ~= "foot" then
+                -- as the real adapter: off foot the call is refused and any walk is dropped
+                world.walk.forward = 0
+                world.walk.run = false
+                return false, "wrong_context"
+            end
             world.walk.forward = forward
             world.walk.run = run
             return true
         end,
         enterNearest = function()
             world:record("player.enterNearest")
+            if world.context ~= "foot" then
+                return false, "wrong_context"
+            end
             if world.enterTarget == nil then
                 return false, "nothing_in_range"
             end
@@ -654,6 +715,11 @@ function FakePorts.new()
             world.lookEnabled = enabled
             return true
         end,
+        setZoomEnabled = function(enabled)
+            world:record("camera.setZoomEnabled", enabled)
+            world.zoomEnabled = enabled
+            return true
+        end,
     }
 
     ports.input = {
@@ -663,11 +729,6 @@ function FakePorts.new()
         setCursor = function(shown)
             world:record("input.setCursor", shown)
             world.cursor = shown
-            return true
-        end,
-        setWheelCaptured = function(captured)
-            world:record("input.setWheelCaptured", captured)
-            world.wheelCaptured = captured
             return true
         end,
     }
@@ -683,10 +744,13 @@ function FakePorts.new()
             end
             return false, "no_job"
         end,
+        canSendToField = function()
+            return world.supports.sendWorker
+        end,
         sendToField = function(vehicleId, fieldId)
             world:record("ai.sendToField", vehicleId, fieldId)
-            if not world.sendWorkerSupported then
-                return false, "disabled"
+            if not world.supports.sendWorker then
+                return false, "not_supported"
             end
             local vehicle = world.vehicles[vehicleId]
             if vehicle == nil then
@@ -723,8 +787,14 @@ function FakePorts.new()
         rules = function()
             return copy(world.rules)
         end,
+        canShowOnMap = function()
+            return world.supports.showField
+        end,
         showOnMap = function(fieldId)
             world:record("fields.showOnMap", fieldId)
+            if not world.supports.showField then
+                return false, "not_supported"
+            end
             for index = 1, #world.fields do
                 if world.fields[index].id == fieldId then
                     return true
@@ -765,6 +835,10 @@ function FakePorts.new()
         settingsPath = function()
             return "fake/modSettings/FS25_Taca/"
         end,
+        onGameSave = function(fn)
+            world.saveListeners[#world.saveListeners + 1] = fn
+            return true
+        end,
     }
 
     ports.sound = {
@@ -801,8 +875,9 @@ function FakePorts.new()
                 bold = bold or false,
             }
         end,
-        textWidth = function(sizePx, text)
-            return #text * sizePx * 0.5
+        -- Bold text is 10% wider, as the real font is.
+        textWidth = function(sizePx, text, bold)
+            return #text * sizePx * (bold and 0.55 or 0.5)
         end,
         screen = function()
             return 1920, 1080

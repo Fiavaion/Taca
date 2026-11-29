@@ -39,6 +39,7 @@ Taca.Strings.add("en", {
     ["cmd.mode.walk"] = { label = "Walk", speak = "Start or stop walking" },
     ["cmd.walk.faster"] = { label = "Walk faster", speak = "Walk faster" },
     ["cmd.walk.slower"] = { label = "Walk slower", speak = "Walk slower" },
+    ["cmd.walk.stop"] = { label = "Stop walking", speak = "Stop walking" },
     ["cmd.foot.enter"] = { label = "Get in", speak = "Get in" },
     ["cmd.smart.click"] = { label = "Do it", speak = "Do the suggested action" },
     -- work
@@ -52,6 +53,7 @@ Taca.Strings.add("en", {
     ["cmd.game.time.slower"] = { label = "Time slower", speak = "Make time go slower" },
     ["cmd.game.save"] = { label = "Save game", speak = "Save the game" },
     ["cmd.game.settings"] = { label = "Settings", speak = "Open the settings" },
+    ["cmd.game.actions"] = { label = "All actions", speak = "Show all actions" },
     -- board actions
     ["cmd.worker.stop"] = { label = "Stop worker", speak = "Stop this worker" },
     ["cmd.worker.send"] = { label = "Send worker", speak = "Send a worker" },

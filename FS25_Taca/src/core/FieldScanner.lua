@@ -134,9 +134,4 @@ function FieldScanner:progress()
     return total - waiting, total
 end
 
-function FieldScanner:isComplete()
-    local scanned, total = self:progress()
-    return scanned == total
-end
-
 Taca.FieldScanner = FieldScanner

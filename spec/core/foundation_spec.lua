@@ -184,8 +184,6 @@ describe("Safe", function()
         end
         assert.equals(2, #lines)
         assert.same({ "vehicle.gone", "vehicle.setMotor" }, Taca.Safe.failures())
-        Taca.Safe.reset()
-        assert.same({}, Taca.Safe.failures())
     end)
 end)
 

@@ -11,3 +11,6 @@ CLAUDE.local.md
 luacov.*.out
 /lua_modules/
 /.luarocks/
+
+# Python tooling
+__pycache__/

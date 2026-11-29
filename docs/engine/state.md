@@ -260,9 +260,9 @@ Cross-cutting pitfalls found while reading:
 ### Identify the class of an aiMessage
 - Signature: `aiMessage:isa(AIMessageErrorOutOfFuel)` ; `ClassUtil.getClassNameByObject(aiMessage)` ; `g_currentMission.aiMessageManager:getMessageIndex(aiMessage)` then `aiMessageManager.messages[index].name`
 - Returns: boolean ; class name string ; registry index, then a record `{name = "ERROR_OUT_OF_FUEL", classObject = ...}`
-- Status: PARTIAL
-- Evidence: `isa`: CP/specializations/CpAIWorker.lua:350 (`message:isa(AIMessageErrorBlockedByObject)`), FH/Farmhand.lua:95-120 (mod-verified: `isa()` is the correct test, and `pairs(_G)` does not list these classes); `ClassUtil.getClassNameByObject`: LSI/ai/jobs/AIJobFieldWork.lua:170 (used on a job, not on a message); registry: LSI/ai/errors/AIMessageManager.lua:121-157
-- Notes: Safest: a fixed list of class names, each looked up as `_G[name]` inside `pcall`, tested with `isa`. The registry route needs no list and also names mod classes, but `aiMessageManager.messages` is a field read, not a documented API. `getType()` and `class()` also exist on instances (FH/Farmhand.lua:200-208).
+- Status: VERIFIED for the registry route (`getMessageIndex` plus `messages[index].name`); PARTIAL for `isa` and `getClassNameByObject` on a message
+- Evidence: registry: LSI/ai/errors/AIMessageManager.lua:61-95 (`loadMapData` fills `self.messages` in registration order), :106-131 (`registerMessage` stores `{name = name:upper(), classObject}` and `classObjectToIndex[classObject]`), :137-145 (`getMessageIndex(messageObject)` = `classObjectToIndex[ClassUtil.getClassObjectByObject(messageObject)]`, nil for an unknown class); `isa`: CP/specializations/CpAIWorker.lua:350, FH/Farmhand.lua:95-120 (mod-verified; `pairs(_G)` does not list these classes); `ClassUtil.getClassNameByObject`: LSI/ai/jobs/AIJobFieldWork.lua:170 (used on a job)
+- Notes: Taca uses the registry route (AiAdapter): one call, no list of globals, and the record name is the upper-case registry key, so the mapping table is keyed by those 27 names. `getMessageIndex` matches the exact class only: a mod's subclass, a mod's own unregistered class and a nil message all give nil, which Taca reads as "unknown". `messages` is a plain field the manager's own methods use, not a documented API. `getType()` and `class()` also exist on instances (FH/Farmhand.lua:200-208).
 
 ### AIMessage:getMessage and getI18NText (player-facing text)
 - Signature: `aiMessage:getMessage(job)` ; `aiMessage:getI18NText()`
@@ -312,6 +312,7 @@ Cross-cutting pitfalls found while reading:
 - Status: PARTIAL
 - Evidence: LSI/ai/jobs/AIJobFieldWork.lua:22-50 (two tasks), :90-107 (`getStartTaskIndex`, `vector2Length < 3`), :199-213 (`setValues` feeds `driveToTask:setTargetPosition(x, z)` and `setTargetDirection`); LSI/ai/tasks/AITaskDriveTo.lua (`startDriving` calls `vehicle:setAITarget`; `onTargetReached` finishes the task); same setter calls on a GOTO job: LSI/ai/AISystem.lua:845-850
 - Notes: This answers the RESEARCH.md §3.10 OPEN item in principle: the base job already chains "drive to the point, then work". NOT on disk: whether `AIDriveStrategyFieldCourse` accepts an arbitrary interior point, and what the implement does at the stop. In-game check: set (x, z) to `field.posX/posZ` and watch. `AIParameterPositionAngle:setAngle(rad)` wraps to 0..2pi and snaps to `snappingAngle` (LSI/ai/parameters/AIParameterPositionAngle.lua:68-80); `applyCurrentState` sets the snapping angle from the vehicle.
+- Spike S8 (provisional, 2026-11-29): Taca's `ai.sendToField` returns `false, "disabled"`. Links on disk: `createJob(AIJobType.FIELDWORK)` (AD/Specialization.lua:1518), `applyCurrentState`, `setValues`, `validate`, `getIsStartable`, `startJob` (server). Links NOT on disk: (1) that the field course strategy builds a course for the field around an arbitrary interior target such as `field.posX/posZ`, rather than failing with NoFieldFound; (2) that the drive-to task reaches a distant field over roads (AutoDrive only starts a FieldWork job when `vehicle:getIsOnField()`; the game's own map-page "create job" code is not on disk); (3) what happens to the implements on arrival (unfold, lower, turn on). Starting a job also starts wages (`AIJob:updateCost`). The in-game check that settles it: from the console, run the sequence on a parked tractor with a cultivator 500 m from an owned field, target `field.posX/posZ`, twice; pass = it drives there and works the field both times with no stop message.
 
 ### AIJobGoTo to a world position
 - Signature: `job = aiJobTypeManager:createJob(AIJobType.GOTO)` ; `job.vehicleParameter:setVehicle(vehicle)` ; `job.positionAngleParameter:setPosition(x, z)` ; `job.positionAngleParameter:setAngle(rad)` ; `job:setValues()` ; `ok, err = job:validate(farmId)` ; `aiSystem:startJob(job, farmId)`
@@ -404,9 +405,9 @@ Cross-cutting pitfalls found while reading:
 ### field:getCenterOfFieldWorldPosition
 - Signature: `field:getCenterOfFieldWorldPosition()`
 - Returns: `x, z` (as used by VDT, which falls back to `field.posX, field.posZ`)
-- Status: UNVERIFIED
-- Evidence: only a guarded call at VDT/collect/FieldInfoExporter.lua:132-146; no definition on disk
-- Notes: Use `field.posX, field.posZ` instead (VERIFIED above).
+- Status: VERIFIED (base call site; body not on disk)
+- Evidence: LSI/field/FieldManager.lua:125 (`local posX, posZ = field:getCenterOfFieldWorldPosition()` in `loadMapData`, then `getFarmlandAtWorldPosition(posX, posZ)`); guarded call at VDT/collect/FieldInfoExporter.lua:132-146
+- Notes: Corrected 2026-11-29 (was UNVERIFIED). Taca still samples at `field.posX, field.posZ`: the label point lies inside the polygon, while a centre may fall outside a concave field.
 
 ### Field ownership: farmland owner
 - Signature: `g_farmlandManager:getFarmlandOwner(farmlandId)` ; `field.farmland.farmId` ; `field.farmland.isOwned`
@@ -420,7 +421,14 @@ Cross-cutting pitfalls found while reading:
 - Returns: farmland id (0 = not valid/buyable land) ; farmland object ; owner farm id ; farmland object
 - Status: VERIFIED
 - Evidence: LUADOC/Economy/FarmlandManager.md:344-366, :397-420, :368-390, :718-740
-- Notes: FH states `g_fieldManager:getFieldAtWorldPosition` does NOT exist (FH/Collectors.lua:648); match field to position via `field.farmland.id == farmlandId` (FH/Collectors.lua:649-660, mod-verified).
+- Notes: FH states `g_fieldManager:getFieldAtWorldPosition` does NOT exist (FH/Collectors.lua:648); match field to position via `field.farmland.id == farmlandId` (FH/Collectors.lua:649-660, mod-verified), or through the farmland's own field link (next entry).
+
+### Farmland to field link
+- Signature: `farmland.field` (plain field); `g_fieldManager.farmlandIdFieldMapping[farmlandId]`
+- Returns: the Field on that farmland, or nil (farmland without a field)
+- Status: VERIFIED (field in the constructor and the base linking code; the setter body is not on disk)
+- Evidence: LUADOC/Economy/Farmland.md:133 (`self.field = nil` in the constructor); LSI/field/FieldManager.lua:161-165 (`field:setFarmland(farmland)`, `farmland:setField(field)`, `self.farmlandIdFieldMapping[farmland.id] = field`), :71 (the mapping table)
+- Notes: Used to name the field an AI job works on: `getTarget()` x, z, then `getFarmlandAtWorldPosition`, then `farmland.field:getId()`. One field per farmland (the base code logs an error for a second one).
 
 ### Current farm id
 - Signature: `g_currentMission:getFarmId()` ; `g_localPlayer.farmId`
@@ -439,16 +447,16 @@ Cross-cutting pitfalls found while reading:
 ### FieldState:update(x, z)
 - Signature: `state:update(worldX, worldZ)`
 - Returns: nothing (fills the fields above from the density maps at that point)
-- Status: PARTIAL
-- Evidence: used (pcall-guarded) at VDT/collect/FieldInfoExporter.lua:158-165; body is not in LSI or LUADOC (LUADOC/Field/FieldState.md lists only `new`)
-- Notes: Whether `field:getFieldState()` is refreshed by the engine each frame is UNVERIFIED. Safest: fresh `FieldState.new()` plus `update(field.posX, field.posZ)` at a slow interval (VDT approach). Sampling the label point means a mixed field reads one spot only.
+- Status: VERIFIED (base call site on a fresh state; body not on disk)
+- Evidence: LUADOC/Contracts/FieldManager.md:394-402 (the game's own debug map: `local fieldState = FieldState.new()`, then `fieldState:update(centerX, centerZ)`, then reads `fieldState.groundType`); used (pcall-guarded) at VDT/collect/FieldInfoExporter.lua:158-165
+- Notes: Corrected 2026-11-29 (was PARTIAL): the fresh-state pattern is the game's own. `FieldState.new(customMt)` is a plain function: call it with a dot, never a colon. Whether `field:getFieldState()` is refreshed by the engine each frame is still UNVERIFIED, so Taca uses the fresh state. Sampling the label point means a mixed field reads one spot only. Cost of one call is not on disk (spike S7).
 
 ### FieldState maximum values for percent
 - Signature: `g_currentMission.fieldGroundSystem:getMaxValue(FieldDensityMap.SPRAY_LEVEL)`
 - Returns: max level integer. `sprayPercent = sprayLevel / max`
-- Status: PARTIAL
-- Evidence: VDT/collect/FieldInfoExporter.lua:83-97 (pcall-guarded); LSI/field/FieldManager.lua:102-104 holds related max constants
-- Notes: Max value for lime, plow, roller and stubble not confirmed by a call on disk. Use only for spray; treat the others as "zero or not zero".
+- Status: VERIFIED for SPRAY_LEVEL, PLOW_LEVEL and LIME_LEVEL; roller and stubble not seen
+- Evidence: LSI/field/FieldManager.lua:102-104 (`fieldGroundSystem:getMaxValue(FieldDensityMap.SPRAY_LEVEL)`, and for PLOW_LEVEL and LIME_LEVEL behind `Platform.gameplay.usePlowCounter` / `useLimeCounter`); VDT/collect/FieldInfoExporter.lua:83-97 (pcall-guarded)
+- Notes: Corrected 2026-11-29 (was PARTIAL; the calls are in base code). Taca uses only the spray maximum (can the crop take more fertiliser) and treats lime and plough as "zero or not zero", as the game's own needs-lime and needs-plough tests do.
 
 ### FruitTypeDesc growth predicates
 - Signature: `desc:getIsGrowing(gs)`, `getIsHarvestable(gs)`, `getIsPreparable(gs)`, `getIsCut(gs)`, `getIsWithered(gs)`; fields `numGrowthStates`, `minHarvestingGrowthState`, `maxHarvestingGrowthState`, `witheredState`, `cutState`, `preparedGrowthState`, `minPreparingGrowthState`, `maxPreparingGrowthState`
@@ -471,6 +479,13 @@ Cross-cutting pitfalls found while reading:
 - Evidence: LSI/base/MapOverlayGenerator.lua:345, :732 (limeRequired); LUADOC/GUI/MapOverlayGenerator.md:355, :372, :389, :909 (weedsEnabled, stonesEnabled, plowingRequiredEnabled); VDT/collect/FieldInfoExporter.lua:213-222 (needs-plow = `plowLevel == 0` and the flag; needs-lime = `limeLevel == 0` and the flag)
 - Notes: Never suggest plow, lime, weeding or stone picking when the flag is false. Precision Farming replaces the lime and spray info: VDT skips them when PF is active.
 
+### Precision Farming detection
+- Signature: `g_modIsLoaded["FS25_precisionFarming"] == true`
+- Returns: boolean
+- Status: VERIFIED (the `g_modIsLoaded` global: shell-ui.md "Detecting other mods"; the mod name: one MIT mod)
+- Evidence: VDT/integrations/PrecisionFarming.lua:43-44 (`MOD_NAME = "FS25_precisionFarming"`, "the exact gate the game's own code uses"), :136-141 (`isActive`); VDT/collect/FieldInfoExporter.lua:173 and following (omits lime, spray and yield when active)
+- Notes: The mod name is on disk only in VDT; if PF is ever renamed, the lime and spray advice reappears under PF. In-game check: `print(g_modIsLoaded.FS25_precisionFarming)` with PF on.
+
 ### Weed state title
 - Signature: `g_currentMission.weedSystem:getFieldInfoStates()[weedState]`
 - Returns: title string or nil; `weedState == 0` means none
@@ -479,18 +494,18 @@ Cross-cutting pitfalls found while reading:
 - Notes: Optional. A plain "has weeds" test (`weedState > 0` and `weedsEnabled`) needs no call.
 
 ### FieldGroundType
-- Signature: `FieldGroundType.NONE` (global enum)
-- Returns: ground type id; `NONE` means not farmable
-- Status: PARTIAL
-- Evidence: LSI/field/FieldState.lua:27; VDT/collect/FieldInfoExporter.lua:165-168 (skip when `groundType == NONE`); LUADOC/Field/FieldState.md:44
-- Notes: Other member names (sown, plowed, cultivated and so on) are not confirmed on disk; do not use them. Derive "needs sowing" from `fruitTypeIndex == FruitType.UNKNOWN`, which is verified.
+- Signature: global enum with members `NONE`, `PLOWED`, `CULTIVATED`, `SOWN`, `GRASS`, `ROLLED_SEEDBED`, `STUBBLE_TILLAGE`, `SEEDBED`, `GRASS_CUT`, `ROLLER_LINES`, `PLANTED`, `HARVEST_READY`; `FieldGroundType.getValueByType(member)` (member to density-map value), `getTypeByValue(value)` (the reverse), `getValueByName`, `getByName`
+- Returns: `FieldState.groundType` holds the MEMBER (the type), not the density value; `NONE` means not farmable (the debug map treats `groundType == 0` as empty)
+- Status: VERIFIED
+- Evidence: members: LUADOC/GUI/MapOverlayGenerator.md:263-284 (CULTIVATED, PLOWED, STUBBLE_TILLAGE, SEEDBED, ROLLED_SEEDBED), LUADOC/Contracts/FieldManager.md:168 and :288-310 (SOWN, CULTIVATED, PLOWED), LUADOC/Specializations/Mower.md:655-661 (GRASS, SOWN, HARVEST_READY), GRASS_CUT (LUADOC/Wheels/WheelPhysics.md:184), ROLLER_LINES (LUADOC/Specializations/Cultivator.md:934), PLANTED (LUADOC/Specializations/SowingMachine.md:902); one grep over the reference tree finds these twelve names and no others; state holds the member: LSI/field/FieldState.lua:27 (`groundType = FieldGroundType.NONE`), LUADOC/Field/PlowMission.md:80 (`fieldState.groundType = FieldGroundType.PLOWED`), LUADOC/Field/StonePickMission.md:244-246 (`fieldState.groundType ~= FieldGroundType.PLOWED`); conversion: LSI/field/FieldManager.lua:99, LUADOC/Specializations/WheelPhysics.md:1116 (`getTypeByValue`)
+- Notes: Corrected 2026-11-29: the old entry said only NONE was confirmed. Compare `state.groundType` with the members, never with `getValueByType(...)`, which is the raw density value. Taca names the member it equals (FieldsAdapter); a member missing from that list reads as "other". The numeric values are not on disk.
 
 ### Field map position and teleport
 - Signature: `field.teleportNode`, `field.posX`, `field.posZ`
 - Returns: node id; world x and z of the label point
 - Status: VERIFIED for the fields; UNVERIFIED for any teleport or map-focus call
 - Evidence: LSI/field/Field.lua:86, :89
-- Notes: No verified call to open the map at a field or move the player. Do not promise a "go to field" action.
+- Notes: No verified call to open the map at a field or move the player. Do not promise a "go to field" action. Searched again 2026-11-29: a candidate chain exists but no reference runs it end to end, so `fields.showOnMap` returns `not_supported`. Candidate: `g_gui:showGui("InGameMenu")` (FH/Commands.lua:1007, :1121, :1425, mod use), `g_inGameMenu.pageMapOverview` (AD/AutoDrive.lua:300, field read), its `.ingameMap` element (AD/AutoDrive.lua:489), `IngameMapElement:panToHotspot(hotspot)` (LUADOC/GUI/IngameMapElement.md:926-967, body on disk) with `farmland.mapHotspot` (LUADOC/Economy/Farmland.md:29, :189). Missing: how to switch the menu to the map page, and whether `pageMapOverview.ingameMap` is the element that owns `panToHotspot`. In-game check: open the map, then run `g_inGameMenu.pageMapOverview.ingameMap:panToHotspot(g_farmlandManager:getFarmlandById(id).mapHotspot)` from the console.
 
 ---
 
@@ -502,7 +517,7 @@ Cross-cutting pitfalls found while reading:
 - Returns: array of every registered vehicle and implement (all farms, pallets and horses included)
 - Status: VERIFIED
 - Evidence: LSI/VehicleSystem.lua:22, :79-80, :214, :264; VDT/collect/FleetExporter.lua:283-290 (walk, mod use)
-- Notes: Filter it. The game's own list gate is `vehicle:getShowInVehiclesOverview()` AND `getOwnerFarmId() == farmId` AND `g_currentMission.accessHandler:canPlayerAccess(vehicle)` (VDT/collect/FleetExporter.lua:131-153). `getShowInVehiclesOverview` is `showInVehicleOverview and propertyState in {OWNED, LEASED}` (LUADOC/Vehicles/Vehicle.md:2635-2647). Contract (MISSION) equipment fails that gate: VDT adds it by hand (`propertyState == VehiclePropertyState.MISSION`, no `spec_pallet`, no `spec_rideable`).
+- Notes: Filter it. The game's own list gate is `vehicle:getShowInVehiclesOverview()` AND `getOwnerFarmId() == farmId` AND `g_currentMission.accessHandler:canPlayerAccess(vehicle)` (VDT/collect/FleetExporter.lua:131-153). `getShowInVehiclesOverview` is `showInVehicleOverview and propertyState in {OWNED, LEASED}` (LUADOC/Vehicles/Vehicle.md:2635-2647). Contract (MISSION) equipment fails that gate: VDT adds it by hand (`propertyState == VehiclePropertyState.MISSION`, no `spec_pallet`, no `spec_rideable`). `VehiclePropertyState.MISSION` is a base constant (LUADOC/Specializations/Wearable.md:456, WorkArea.md:152, Missions/AbstractMission.md:1722); Pallet and Rideable override `getShowInVehiclesOverview` to false (VDT/collect/FleetExporter.lua:7-9). Taca's fleet list = this gate plus contract equipment, restricted to `spec_enterable ~= nil` (vehicles with a seat), in array order.
 
 ### vehicle identity: name, owner, unique id
 - Signature: `vehicle:getFullName()`, `vehicle:getName()`, `vehicle:getOwnerFarmId()`, `vehicle:getUniqueId()`, `vehicle.propertyState`
@@ -547,22 +562,43 @@ Cross-cutting pitfalls found while reading:
 - Notes: Use `isBroken` for "needs rescue/reset", `getDamageAmount` for "needs repair". Contradicts any plan that reads `isBroken` as worn out.
 
 ### Attached implements
-- Signature: `vehicle:getAttachedImplements()`, `vehicle:getChildVehicles()`
-- Returns: not read
-- Status: UNVERIFIED
-- Evidence: none on disk read in this pass
-- Notes: Only needed for "tractor plus implement" rows. Read LUADOC/Specializations/AttacherJoints.md before use, or print in game.
+- Signature: `vehicle:getAttachedImplements()` (AttacherJoints); `vehicle:getChildVehicles()` (Vehicle)
+- Returns: `getAttachedImplements` = array of `{ object = implementVehicle, jointDescIndex = n, ... }`, direct children only; `getChildVehicles` = `self.childVehicles`, the whole flattened train including the root
+- Status: VERIFIED
+- Evidence: LUADOC/Specializations/AttacherJoints.md:1787 (getAttachedImplements), :1459 (walked with ipairs), :327-358 (addChildVehicles recurses); LUADOC/Vehicles/Vehicle.md:1441 (getChildVehicles)
+- Notes: Only vehicles with AttacherJoints have `getAttachedImplements`; recurse through `implement.object` for a trailer behind a trailer. Full entry and the tool reads: control.md section B.
+
+### Enter and leave a vehicle
+- Signature: `g_localPlayer:requestToEnterVehicle(vehicle)`; `vehicle.spec_enterable` (present on every vehicle with a seat); `vehicle:getIsEnterable()`; `vehicle:getIsLeavingAllowed()`; `vehicle:doLeaveVehicle()`; `g_localPlayer:leaveVehicle()`
+- Returns: nothing for the requests; booleans for the tests. `getIsEnterable` = `enterReferenceNode ~= nil and exitPoint ~= nil and not spec.isBroken and not spec.isControlled and accessHandler:canPlayerAccess(self)`. `doLeaveVehicle` returns without leaving unless `getCanLeave()` (is entered) and `getIsLeavingAllowed()`, then calls `g_localPlayer:leaveVehicle()`.
+- Status: VERIFIED (requestToEnterVehicle by base call sites, body not on disk; the Enterable functions by body)
+- Evidence: requestToEnterVehicle: LSI/VehicleSystem.lua:742 (the game's vehicle reload puts the player back with `g_localPlayer:requestToEnterVehicle(vehicle)`), LUADOC/Specializations/Enterable.md:1048-1052 (`Enterable:interact` calls `player:requestToEnterVehicle(self)`), LUADOC/Specializations/Rideable.md:1492; AD/Utils/AutoDriveUtilFuncs.lua:1044-1049 (MIT); FH/Commands.lua:1437-1467 (MIT, "VERIFIED 23 Jul: ... teleports the player in from anywhere"); Enterable bodies: LUADOC/Specializations/Enterable.md:238-245 (`doLeaveVehicle`), :323-327 (`getCanLeave`), :768-771 (`getIsEnterable`), :869-871 (`getIsLeavingAllowed`), registrations :2385-2411; the game's ENTER action calls `actionEventLeave` -> `doLeaveVehicle` (:141-143, :2074)
+- Notes: Corrects control.md "g_localPlayer:getCurrentVehicle / requestToEnterVehicle", which calls the request UNVERIFIED (Taca cannot edit that file in this slice). The request may be asynchronous in multiplayer (VehicleEnterRequestEvent, LSI/VehicleEnterRequestEvent.lua): read back `getCurrentVehicle()` before saying "you are in". An AI worker does not make `getIsEnterable` false (no AI term), so the player can ride along. In-game check: from the console, enter a vehicle 1 km away and one a worker drives; print `g_localPlayer:getCurrentVehicle():getFullName()` after one frame.
+
+### Fill unit roles
+- Signature: `vehicle:getSowingMachineFillUnitIndex()`; `vehicle:getSprayerFillUnitIndex()`; `vehicle.spec_combine.fillUnitIndex`; `FillType.HERBICIDE`, `FillType.FERTILIZER`, `FillType.LIQUIDFERTILIZER`; `g_fillTypeManager:getFillTypeByIndex(i).title`
+- Returns: fill unit indices (1-based) for the seed tank, the active spray type's tank and the grain tank; the fill type record with a display `title`
+- Status: VERIFIED
+- Evidence: LUADOC/Specializations/SowingMachine.md:650-652 (body), :1171 (`spec.fillUnitIndex` from XML, default 1), :1833 (registered); LUADOC/Specializations/Sprayer.md:802-808 (body: the active spray type's unit, else `spec_sprayer.fillUnitIndex`), :2076 (registered), :464-469 (the fill type constants); LUADOC/Specializations/Combine.md:229, :435-445, :968 (`spec.fillUnitIndex`; capacity can be `math.huge` on a machine with no tank); LUADOC/FillTypes/FillTypeManager.md:491-493, LUADOC/FillTypes/FillTypeDesc.md:40, :158 (`title`)
+- Notes: The board warns on seed, spray (herbicide), fertiliser and a full grain tank (AttentionModel). A sprayer also spreads lime, manure and digestate; those are not reported. An empty tank reads `FillType.UNKNOWN` from `getFillUnitFillType`, so the kind of an empty sprayer comes from `getFillUnitLastValidFillType`; a sprayer that never held anything is not reported. A fertilising seeder has both a sowing unit and a sprayer unit. Capacity 0 or `math.huge` (forage harvester) has no level to show.
 
 ---
 
 ## D. Animals
 
 ### Husbandry placeables list
-- Signature: `g_currentMission.placeableSystem.placeables` (walk with `pairs`); keep `pl.spec_husbandryAnimals ~= nil and pl.ownerFarmId == farmId`
+- Signature: `g_currentMission.placeableSystem.placeables` (an array); keep `pl.spec_husbandryAnimals ~= nil and pl.ownerFarmId == farmId`
 - Returns: animal pens of the farm
-- Status: VERIFIED (mod-verified)
-- Evidence: FH/Collectors.lua:664-680
-- Notes: FH uses `pairs`, not `ipairs`. `ownerFarmId` is a plain field.
+- Status: VERIFIED
+- Evidence: FH/Collectors.lua:664-680 (mod-verified); LUADOC/Placeables/PlaceableSystem.md:133 (`table.addElement(self.placeables, placeable)`), :173, :520-522 (base code walks it with `ipairs` and reads `placeable.ownerFarmId`)
+- Notes: Corrected 2026-11-29: FH walks it with `pairs`, but it is an array and the base code uses `ipairs`, which also gives a stable order. `ownerFarmId` is a plain field.
+
+### Placeable:getUniqueId
+- Signature: `placeable:getUniqueId()`
+- Returns: `self.uniqueId`, the id saved with the savegame (`#uniqueId`); nil until set
+- Status: VERIFIED
+- Evidence: LUADOC/Placeables/Placeable.md:797-817 (body), :917 (saved as `#uniqueId`), :1193 (constructor sets nil)
+- Notes: The stable key for a pen: two pens can share a display name. Like a vehicle's, it may be nil on a multiplayer client (not checked); a pen without one is not listed.
 
 ### Husbandry counts and condition
 - Signature: `pl:getName()`, `pl:getNumOfAnimals()`, `pl:getMaxNumOfAnimals()`, `pl:getGlobalProductionFactor()`, `pl:getConditionInfos()`, `pl:getFoodInfos()`, `pl:getHusbandryFillLevel(fillTypeIndex)`, `pl:getHusbandryCapacity(fillTypeIndex)`
@@ -576,9 +612,105 @@ Cross-cutting pitfalls found while reading:
 - Returns: liters. `litersPerHour` is LIVE and scales with herd size, so hours until empty = level / rate
 - Status: VERIFIED
 - Evidence: FH/Collectors.lua:706-722 ("VERIFIED: litersPerHour is LIVE"); LUADOC/Specializations/PlaceableHusbandryFood.md:224-228, :375-385
-- Notes: Total food is a SUM over fill types, so a mixed ration can look full while one type is empty. Per-type detail is in `getFoodInfos` (shape not read).
+- Notes: Total food is a SUM over fill types, so a mixed ration can look full while one type is empty. Per-type detail is in `getFoodInfos` (next paragraph). Water level as the game shows it: when `not spec_husbandryWater.automaticWaterSupply`, `pl:getHusbandryFillLevel(spec.fillType) / pl:getHusbandryCapacity(spec.fillType)` (LUADOC/Specializations/PlaceableHusbandryWater.md:42-62); Taca's `waterPct` is that ratio, nil with automatic water.
+- `getFoodInfos` shape (settled 2026-11-29 from LUADOC/Specializations/PlaceableHusbandryFood.md:246-277): one entry per food group of the animal type, `{ title = "<group> (<weight>%)", value = liters in that group, capacity = spec.capacity, ratio = value / capacity (0 when capacity is 0) }`. Note `capacity` is the WHOLE trough's capacity, not the group's. Taca's `foodPct` uses `getTotalFood() / getFoodCapacity()` instead: animals eat whatever is in the trough, and a group's ratio against the whole capacity is not a fill level.
 
 ---
 
 ## E. Persistence, XML, paths, time, money
 
+### FSBaseMission.saveSavegame hook
+- Signature: `FSBaseMission.saveSavegame = Utils.appendedFunction(FSBaseMission.saveSavegame, MyMod.save)`
+- Returns: nothing; runs after the game's own save
+- Status: VERIFIED
+- Evidence: TL/main.lua:64 (server-only guard at :75, `getIsServer()`); AD/AutoDrive.lua:239-240 (FS22-era line commented out "Fix for 1.5"; AutoDrive now prepends to `ItemSystem.save` instead, `g_server ~= nil` guard at :557)
+- Notes: Two working variants exist, and AutoDrive abandoned the FSBaseMission hook for a stated reason. If the TL hook does not fire in game, fall back to `ItemSystem.save` with `Utils.prependedFunction`. Which one fires in FS25 is UNVERIFIED without running the game. Save only on the server.
+- Used by `StorageAdapter.onGameSave`: the `FSBaseMission.saveSavegame` append is installed through `engine.hooks` (undone by `restoreAll`), once, however many listeners register, and the listeners run only when `mission:getIsServer()` is true. The `ItemSystem.save` prepend is NOT installed alongside it: the two would fire on the same save and run every listener twice, and nothing on disk lets the adapter tell which one the game ran. It stays the in-game alternative.
+
+### Savegame directory
+- Signature: `g_currentMission.missionInfo.savegameDirectory`; fallback `getUserProfileAppPath() .. "savegame" .. missionInfo.savegameIndex`
+- Returns: folder path string, may be nil (a new unsaved game), so build the fallback
+- Status: VERIFIED
+- Evidence: TL/main.lua:77-82, :109-113; AD/Manager/UserDataManager.lua:36, :94; AD/XML.lua:55-64
+- Notes: Append "/" yourself. Store one file per mod in this folder (name it with the mod prefix, e.g. `taca.xml`). The fallback has no separator between the profile path and "savegame": `getUserProfileAppPath() .. "savegame" .. savegameIndex` (autoDrive XML.lua:59-68). TL/main.lua:77-82 concatenates "/" before its nil check, which can never be nil: do not copy that. `StorageAdapter` trims a trailing slash, then appends `/taca.xml`; with neither a directory nor a numeric `savegameIndex` it reports `not_found` and writes nothing.
+
+### Older XML globals (createXMLFile family)
+- Signature: `createXMLFile(key, path, rootName)`, `loadXMLFile(key, path)`, `saveXMLFile(handle)`, `setXMLString/setXMLInt(handle, "path#attr", v)`, `getXMLString/getXMLInt(handle, "path#attr")`, `fileExists(path)`
+- Returns: integer handle (0 or nil on failure)
+- Status: VERIFIED
+- Evidence: TL/main.lua:84-102, :117-143; ENGDOC/XML/createXMLFile.md, loadXMLFile.md, saveXMLFile.md
+- Notes: Needs `delete(handle)` to free (verify: not seen in TL). Prefer the XMLFile class below.
+
+### XMLFile class (preferred)
+- Signature: `XMLFile.create(name, path, rootName[, schema])`, `XMLFile.load(name, path[, schema])`, `XMLFile.loadIfExists(name, path[, schema])`; `xml:setInt/setFloat/setString/setBool(path, value)`, `xml:getInt/getFloat/getString(path[, default])`, `xml:save()`, `xml:delete()`
+- Returns: XMLFile or nil
+- Status: VERIFIED
+- Evidence: LUADOC/AI/AISystem.md:1733-1752 (create, setFloat, save, delete) and :1231-1262 (load, getFloat, delete); AdditionalInputs (additionalInputs/AI.lua:54-80: create, setInt, setString, save, delete; load, getInt, getString with default); FH/Transport.lua:317 (`loadIfExists`)
+- Notes: Always `delete()` after use. Path syntax is `root.child#attr`. The element-iteration call (`xml:iterate`) was NOT confirmed on disk: UNVERIFIED, so write lists as indexed keys (`taca.fleet.group(0)#name`) and read by counting until nil, after checking in game.
+- Used by `StorageAdapter` with no schema argument (as AISystem and AdditionalInputs do), and only `create`, `loadIfExists`, `setString`, `getString`, `save`, `delete`: every value is stored as an attribute string, so the typed getters and setters are not relied on. `XMLFile.create` and `loadIfExists` are called with a dot (they are class functions), so they go through `Taca.Safe.call`, not `engine:call`. A getter with no default returns nil for a missing attribute (AISystem.md:1231-1262; farmhand Transport.lua:281). Index base is 0 (`route(0)` ... : autoDrive RoutesManager.lua:49, :183; XML.lua:407). Whether `setString` and `getString` keep newlines, tabs and leading or trailing spaces inside an attribute is UNVERIFIED (open items).
+
+#### Taca file layouts (saved-data identifiers: fixed once a build ships)
+- `<savegame folder>/taca.xml`: root `taca` with attributes `version` ("1") and `type` ("t" map or "a" array), then `taca.node(0)`, `taca.node(1)`, ... Each node has `type` (`s` string, `n` number, `b` boolean, `t` map table, `a` array table), `key` (absent in array tables), `kt` ("n" only when the key is a number) and, for scalars, `value` (numbers with up to 17 significant digits, booleans `true`/`false`). Tables nest as `taca.node(0).node(1)`. Read back by counting nodes until one has no `type`.
+- `modSettings/FS25_Taca/settings.xml`: the same layout with root `settings`, one scalar node per setting; the key (for example `ui.scalePct`) is the `key` attribute value, never an element name.
+- `modSettings/FS25_Taca/diag/<name>`: plain text from `io.open(path, "w")`; `<name>` is limited to `[A-Za-z0-9._-]`, has no leading dot and at most 80 characters.
+
+### Writable locations and the Lua sandbox
+- Signature: `getUserProfileAppPath() .. "modSettings/FS25_<Mod>/"`; `createFolder(path)`
+- Returns: profile path string (ends in "/") ; createFolder returns nothing relied on
+- Status: VERIFIED for the profile path and `createFolder`; UNVERIFIED for `g_modSettingsDirectory`
+- Evidence: additionalInputs/AI.lua:40; AD/Manager/RoutesManager.lua:22-29 (`createFolder` chain); FH/Transport.lua:28-33
+- Notes: `StorageAdapter.settingsPath()` creates `modSettings/` and `modSettings/FS25_Taca/` (one `createFolder` each, once per run, parent first as autoDrive RoutesManager.lua:22-29 does) and `diag/` before the first diagnostics write. `g_modSettingsDirectory` was not found anywhere on disk: do not use it. `io.open(path, "w")` works for writing (FH/Transport.lua:133, :200), but the sandbox cannot read with `io.open(.., "r")`: read through the engine XML API only (FH/Transport.lua:316). Save data lives in the savegame folder, not modSettings (modSettings is for global user options).
+
+### Game time
+- Signature: `g_currentMission.environment` fields `currentDay`, `currentMonotonicDay`, `currentHour`, `currentMinute`, `dayTime`, `currentPeriod`, `currentDayInPeriod`, `daysPerPeriod`; `g_currentMission.time` (ms); `getDate("%Y/%m/%d %H:%M")`
+- Returns: numbers; `getDate` returns a REAL-WORLD clock string
+- Status: VERIFIED
+- Evidence: FH/EdgeCollectors.lua:118-134 (header says verified in game, 22 Oct); VDT/mapper/ValueMapper.lua:143-153; LUADOC/Player/PlayerSystem.md:497 (`getDate`)
+- Notes: CONTRADICTS RESEARCH.md if it says `getDate` does not exist: it exists but is wall-clock time. Use `currentMonotonicDay` for "days since" (it is the counter FH reads; its wrap behaviour was not checked). Do not use `getDate` for game logic.
+
+### Money calls we must never make
+- Signature: `g_currentMission:addMoney(amount, farmId, MoneyType.X, true)`; `Farm:changeBalance(...)`; `vehicle:repairVehicle()`; `vehicle:setDamageAmount(a, force)`; `vehicle:addDamageAmount(a, force)`; `vehicle:addFillUnitFillLevel(farmId, i, delta, fillTypeIndex, toolType, pos)`; `AISystem:startJob(job, farmId)`; `MissionManager:startMission(mission, farmId, spawnVehicles)`
+- Returns: n/a
+- Status: VERIFIED (that these exist and change state)
+- Evidence: LUADOC/Specializations/Wearable.md:96, :1125, :1191; LUADOC/Specializations/FillUnit.md:356; LUADOC/Missions/MissionManager.md:1525; LSI/ai/AISystem.lua:447 (`startJob`); LSI/ai/jobs/AIJob.lua:168-188 (`addMoney(..., MoneyType.AI)`); VDT/command/FinanceControl.lua:20 ("Farm:changeBalance"; the engine does not check overdraw)
+- Notes: The Farm Board is read-only except for the saved layout. The only action that spends money is starting an AI job (wages accrue per ms). Any "repair", "refuel" or "start job" button must be a deliberate, confirmed user action, and is out of scope for this verification.
+
+---
+
+## Open items
+
+Every UNVERIFIED or PARTIAL entry above, with the in-game check that would settle it.
+
+| Item | Why open | In-game check |
+|---|---|---|
+| `g_fieldManager:getFields()` | Body not on disk; `fields` array verified | `print(#g_fieldManager:getFields(), #g_fieldManager.fields)` in the console |
+| Field:getId, getFarmland, getAreaHa, getName | Call sites only | Print each for field 1 |
+| Freshness of `field:getFieldState()` (the fresh `FieldState.new():update` is settled) | Refresh rate unknown | Sow a field, compare cached state versus `FieldState.new():update` after a minute |
+| Cost of one `FieldState:update` (spike S7) | Not on disk | Time `fields.scan` over every owned field with the board open during field work; compare with D13 |
+| fieldGroundSystem max values (roller, stubble) | Spray, plough, lime settled from base code | Print `getMaxValue(FieldDensityMap.ROLLER_LEVEL)` |
+| weedSystem:getFieldInfoStates | pcall-guarded use only | Print the table on a weedy field |
+| Map focus or teleport call | Candidate chain only (see "Field map position and teleport") | Open the map, run the `panToHotspot` line from that entry |
+| `g_modIsLoaded.FS25_precisionFarming` name | One MIT mod only | `print(g_modIsLoaded.FS25_precisionFarming)` with Precision Farming on |
+| `getUniqueId` body, nil on MP client | Comment only | Print on host and on a client |
+| vehicle damage and wear range 0..1 | Inferred | Print on a damaged tractor |
+| `requestToEnterVehicle` timing | Base call sites only; body not on disk | Enter a vehicle 1 km away from the console; print `getCurrentVehicle()` after one frame |
+| Sprayer kind when it never held anything | `getFillUnitLastValidFillType` then UNKNOWN: not reported | Buy a new sprayer, print its fill units |
+| Stop-reason classes mapped to "unknown" (PALLETS_FULL, NO_PALLETS_LOADED, UNLOADINGSTATION_FULL, FIELD_NOT_OWNED, NO_FIELD_FOUND, COULD_NOT_PREPARE, IMPLEMENT_WRONG_WAY, the vine and station classes) | No raise site or English text on disk to name them with confidence | Log class name and `getMessage(job)` text when each occurs; re-map in AiAdapter.REASONS |
+| Remote field start (spike S8) | Three links missing (see "Send a vehicle to a field point, then work") | The console run described in that entry, twice |
+| `xml:iterate` and list-reading pattern | Not on disk | Write three indexed items, read them back |
+| FSBaseMission.saveSavegame hook firing in FS25 | TL uses it; AD abandoned it | Log inside the hook, press Save |
+| `g_modSettingsDirectory` | Not on disk | Print it; use `getUserProfileAppPath()` meanwhile |
+| `delete(handle)` after createXMLFile | Not seen in TL | Prefer XMLFile class instead |
+| Attribute whitespace and newlines through `setString`/`getString` | Not on disk; strict XML turns a newline in an attribute into a space on read | Save `{ s = "a
+b  c " }`, reload, compare |
+| Missing-attribute read logging | `getString` on a node that is not there may log a warning | Load a file with one node and read the log for XML warnings |
+| `XMLFile.create` into a folder created a moment before | `createFolder` is not shown to be synchronous | Save settings on a fresh profile, check the file exists |
+| Empty-string attribute (`value=""`) | The reader treats a missing `value` as "" in case the engine drops it | Save `{ s = "" }`, reload |
+| Items still UNVERIFIED from section A (see their entries) | Marked in place | See each entry's Notes |
+
+Section A items still open (each entry's Notes names the gap; settle all in one session with `print` calls and one AI job started and stopped by hand):
+- `AISystem:getIsPositionReachable`, `Vehicle:getJob` / `getLastJob`: body not on disk. Check: print on a vehicle with and without a running job.
+- `g_messageCenter:subscribe`, `unsubscribe`, `unsubscribeAll`: signature by usage only. Check: subscribe to `AI_JOB_STARTED`, start a job, confirm the callback arguments.
+- `MessageType.AI_VEHICLE_STATE_CHANGE`: payload unconfirmed. Check: log the arguments.
+- `MessageType.VEHICLE_PLAYER_ENTERED` / `VEHICLE_PLAYER_LEFT`: not found on disk (UNVERIFIED). Check: `print(MessageType.VEHICLE_PLAYER_ENTERED)`; otherwise poll the controlled vehicle.
+- AIMessage error versus success, `getMessage` / `getI18NText`, stop-reason origins, `stopCurrentAIJob`, field-work drive-to behaviour, `getCurrentHelper`: partial (class identification by registry is now VERIFIED). Check: stop a job by each route (user, fuel out, wage out, blocked, empty seeder, full grain tank, finished) and log the registry name AiAdapter reads and the message text; this is spike S6.

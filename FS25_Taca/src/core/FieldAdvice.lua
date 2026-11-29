@@ -4,14 +4,17 @@
 
 local FieldAdvice = {}
 
--- Tool kinds that can do each step. The board uses this to pick a parked vehicle.
+-- Tool kinds that can do each step. The board uses this to pick a parked vehicle. A
+-- `spreader` takes lime, a `sprayer` takes herbicide, and a `fertiliser` tool (manure, slurry)
+-- can only fertilise.
 FieldAdvice.TOOL_FOR = {
     harvest = { "header" },
+    mow = { "mower" },
     plough = { "plough" },
     cultivate = { "cultivator" },
     lime = { "spreader" },
     sow = { "seeder" },
-    fertilise = { "spreader", "sprayer" },
+    fertilise = { "spreader", "sprayer", "fertiliser" },
     weed = { "sprayer" },
 }
 
@@ -48,6 +51,10 @@ function FieldAdvice.suggest(snapshot, rules)
     local stage = snapshot.stage
 
     if stage == "ready" then
+        if snapshot.mown then
+            -- Grass waits without loss, so it ranks below a crop that can wither.
+            return advice(snapshot, "mow", 70)
+        end
         return advice(snapshot, "harvest", 90)
     end
     if stage == "withered" then

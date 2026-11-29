@@ -2,7 +2,8 @@
 -- Positions are fixed: nothing is reordered at runtime, and a command that cannot run now is
 -- dimmed in place by the UI, never removed. Stop is the first, largest slice of every vehicle
 -- ring and `wheel.more` is in the same slice on both, so the second ring is one click away
--- and Stop never moves.
+-- and Stop never moves. `game.actions` opens the screen with every command that has no
+-- slice here (Taca.ActionsConfig), so the mouse reaches them all (G3).
 
 local WheelConfig = {}
 
@@ -22,8 +23,8 @@ WheelConfig.RINGS = {
             { id = "vehicle.engine" },
             { id = "vehicle.lights" },
             { id = "tool.fold" },
-            { id = "tool.power" },
             { id = "tool.unload" },
+            { id = "game.actions" },
             { id = "wheel.more" },
         },
     },
@@ -34,7 +35,7 @@ WheelConfig.RINGS = {
             { id = "fleet.next" },
             { id = "game.board" },
             { id = "game.pause" },
-            { id = "game.save" },
+            { id = "game.actions" },
             { id = "fleet.picker" },
         },
     },
@@ -77,8 +78,8 @@ function WheelConfig.commandIds()
     return Taca.Util.sortedKeys(seen)
 end
 
--- Returns ok, problems (a list of readable strings). Run by the spec and the load-time
--- self-test so a bad edit to RINGS fails before it reaches the player.
+-- Returns ok, problems (a list of readable strings). Run by the spec and by `tacaCheck` in
+-- the game, so a bad edit to RINGS fails before it reaches the player.
 function WheelConfig.validate()
     local problems = {}
     for _, context in ipairs(Taca.Util.sortedKeys(WheelConfig.RINGS)) do

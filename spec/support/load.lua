@@ -34,6 +34,16 @@ function Load.upTo(last)
     error("unknown manifest group: " .. tostring(last))
 end
 
+-- Load only the named groups, in the order given. Engine specs use { "core", "engine" }: the
+-- adapters depend on nothing in between.
+function Load.groups(names)
+    Load.fresh()
+    for index = 1, #names do
+        loadGroup(names[index])
+    end
+    return _G.Taca
+end
+
 function Load.core()
     return Load.upTo("core")
 end

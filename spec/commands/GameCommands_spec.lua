@@ -1,0 +1,188 @@
+local Helper = require("spec.commands.helper")
+
+describe("GameCommands", function()
+    local h, world
+
+    before_each(function()
+        h = Helper.new()
+        world = h.world
+    end)
+
+    local function expectFail(reason, result)
+        assert.is_false(result.ok)
+        assert.equals(reason, result.reason)
+    end
+
+    for _, case in ipairs({
+        { id = "game.wheel", overlay = "wheel" },
+        { id = "game.board", overlay = "board" },
+        { id = "game.settings", overlay = "settings" },
+    }) do
+        describe(case.id, function()
+            it("opens and closes its overlay, on foot and in a vehicle", function()
+                assert.is_true(h.run(case.id).ok)
+                assert.equals(case.overlay, h.services.overlays:current())
+                assert.equals(case.overlay, h.services.state().overlay)
+                assert.is_true(h.run(case.id).ok)
+                assert.is_nil(h.services.overlays:current())
+                h.tractor()
+                assert.is_true(h.run(case.id).ok)
+                assert.equals(case.overlay, h.services.overlays:current())
+            end)
+
+            it("hands the overlay the state it was opened in", function()
+                h.run(case.id)
+                local call = h.services.overlays.calls[1]
+                assert.equals("toggle", call[1])
+                assert.equals(case.overlay, call[2])
+                assert.same({}, call[3])
+                assert.equals("foot", call[4].context)
+            end)
+        end)
+    end
+
+    describe("overlay.close", function()
+        it("closes whichever overlay is open", function()
+            h.run("game.board")
+            assert.is_true(h.run("overlay.close").ok)
+            assert.is_nil(h.services.overlays:current())
+            assert.is_nil(h.services.modes:overlay())
+        end)
+
+        it("says already when none is open", function()
+            expectFail("already", h.run("overlay.close"))
+        end)
+    end)
+
+    describe("wheel.more (ACT-5)", function()
+        it("switches the open wheel to its other ring", function()
+            local turned = 0
+            h.services.overlays.views.wheel = {
+                nextRing = function()
+                    turned = turned + 1
+                end,
+            }
+            h.run("game.wheel")
+            assert.is_true(h.run("wheel.more").ok)
+            assert.equals(1, turned)
+        end)
+
+        it("is not supported while the wheel is closed", function()
+            expectFail("not_supported", h.run("wheel.more"))
+            h.run("game.board")
+            expectFail("not_supported", h.run("wheel.more"))
+        end)
+
+        it("is not supported when the wheel view has no second ring", function()
+            h.services.overlays.views.wheel = {}
+            h.run("game.wheel")
+            expectFail("not_supported", h.run("wheel.more"))
+        end)
+    end)
+
+    describe("game.pause", function()
+        it("toggles pause, read back", function()
+            assert.is_true(h.run("game.pause").ok)
+            assert.is_true(world.paused)
+            assert.is_true(h.run("game.pause").ok)
+            assert.is_false(world.paused)
+        end)
+
+        it("forces a state and says already when it holds", function()
+            expectFail("already", h.run("game.pause", { on = false }))
+            assert.is_true(h.run("game.pause", { on = true }).ok)
+            expectFail("already", h.run("game.pause", { on = true }))
+        end)
+
+        it("fails when the game did not pause (CMD-4)", function()
+            h.ignore("game", "setPaused")
+            expectFail("failed", h.run("game.pause"))
+        end)
+
+        it("passes on the port's reason", function()
+            h.ports.game.setPaused = function()
+                return false, "busy"
+            end
+            expectFail("busy", h.run("game.pause"))
+        end)
+    end)
+
+    describe("game.time.faster and .slower", function()
+        it("step the time scale", function()
+            assert.is_true(h.run("game.time.faster").ok)
+            assert.equals(2, world.timeScale)
+            assert.is_true(h.run("game.time.slower").ok)
+            assert.equals(1, world.timeScale)
+        end)
+
+        it("say already at a limit", function()
+            expectFail("already", h.run("game.time.slower"))
+            world.timeScale = 120
+            expectFail("already", h.run("game.time.faster"))
+        end)
+
+        it("pass on the port's reason", function()
+            h.ports.game.stepTimeScale = function()
+                return false, "paused"
+            end
+            expectFail("paused", h.run("game.time.faster"))
+        end)
+    end)
+
+    describe("game.save", function()
+        it("says not_supported while the game gives Taca no way to save", function()
+            expectFail("not_supported", h.run("game.save"))
+            assert.equals(0, #world:callNames("game.save"))
+        end)
+
+        it("saves the game once it can", function()
+            world.supports.save = true
+            assert.is_true(h.run("game.save").ok)
+            assert.equals(1, world.saves)
+        end)
+
+        it("says busy when the game is already saving", function()
+            world.supports.save = true
+            world.blocked.save = true
+            expectFail("busy", h.run("game.save"))
+            assert.equals(0, world.saves)
+        end)
+    end)
+
+    describe("speech commands (M5-M6)", function()
+        local IDS = { "speech.again", "speech.read", "voice.listen" }
+        local METHODS = { "again", "read", "listen" }
+
+        it("are turned off until a speech service exists", function()
+            for _, id in ipairs(IDS) do
+                expectFail("disabled", h.run(id))
+            end
+        end)
+
+        it("call the speech service once it exists", function()
+            local heard = {}
+            local speech = {}
+            for _, method in ipairs(METHODS) do
+                speech[method] = function(self)
+                    assert.equals(speech, self)
+                    heard[#heard + 1] = method
+                    return true
+                end
+            end
+            h.services.speech = speech
+            for _, id in ipairs(IDS) do
+                assert.is_true(h.run(id).ok)
+            end
+            assert.same(METHODS, heard)
+        end)
+
+        it("pass on the speech service's reason", function()
+            h.services.speech = {
+                again = function()
+                    return false, "busy"
+                end,
+            }
+            expectFail("busy", h.run("speech.again"))
+        end)
+    end)
+end)

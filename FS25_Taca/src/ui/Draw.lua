@@ -9,6 +9,9 @@
 local Draw = {}
 Draw.__index = Draw
 
+-- A text that is wider than its room by less than this is not worth shortening.
+local ROUNDING = 0.001
+
 function Draw.new(render)
     return setmetatable({ render = render }, Draw)
 end
@@ -23,11 +26,14 @@ end
 
 -- The largest scale, up to `requestedPct`, at which a block of `neededW` x `neededH` (measured
 -- at 100%) still fits the screen with `margin` around it (CFG-3: every control stays on
--- screen at 160%).
+-- screen at 160%). A nil `neededW` leaves the width out of it.
 function Draw:fitScale(requestedPct, neededW, neededH, margin)
     local screenW, screenH = self.render.screen()
     local space = margin or 0
-    local limit = math.min((screenW - 2 * space) / neededW, (screenH - 2 * space) / neededH)
+    local limit = (screenH - 2 * space) / neededH
+    if neededW ~= nil then
+        limit = math.min(limit, (screenW - 2 * space) / neededW)
+    end
     local wanted = (requestedPct or 100) / 100
     return math.max(0.5, math.min(wanted, limit))
 end
@@ -49,18 +55,34 @@ function Draw:panel(rect)
     self:fill(rect, "panel")
 end
 
--- Shorten text with an ellipsis until it fits `maxW`.
-function Draw:fitText(text, sizePx, maxW)
-    if self.render.textWidth(sizePx, text) <= maxW then
+-- The longest prefix of `text` of at most `length` bytes that ends on a whole UTF-8
+-- character (a byte from 128 to 191 continues the character before it).
+local function wholeChars(text, length)
+    while length > 0 do
+        local following = string.byte(text, length + 1)
+        if following == nil or following < 128 or following > 191 then
+            return length
+        end
+        length = length - 1
+    end
+    return 0
+end
+
+-- Shorten text with an ellipsis until it fits `maxW` (to within rounding). `bold` is measured
+-- as it is drawn.
+function Draw:fitText(text, sizePx, maxW, bold)
+    local measure = self.render.textWidth
+    local room = maxW + ROUNDING
+    if measure(sizePx, text, bold) <= room then
         return text
     end
-    local cut = #text
-    while cut > 1 do
-        cut = cut - 1
+    local cut = wholeChars(text, #text - 1)
+    while cut > 0 do
         local candidate = string.sub(text, 1, cut) .. "..."
-        if self.render.textWidth(sizePx, candidate) <= maxW then
+        if measure(sizePx, candidate, bold) <= room then
             return candidate
         end
+        cut = wholeChars(text, cut - 1)
     end
     return "..."
 end
@@ -72,7 +94,7 @@ end
 
 -- Text centred vertically in a rect, aligned left, centre or right, shortened to fit.
 function Draw:label(rect, text, sizePx, colourName, align, bold)
-    local shown = self:fitText(text, sizePx, rect.w)
+    local shown = self:fitText(text, sizePx, rect.w, bold)
     local y = rect.y + (rect.h - sizePx) / 2
     local x = rect.x
     if align == "center" then
@@ -92,7 +114,28 @@ function Draw:badge(x, y, size, shape, colourName)
     self.render.icon("badge_" .. shape, x, y, size, colour(colourName))
 end
 
--- A large button: optional icon on the left, text beside it.
+-- The width a button `h` tall needs to show its icon, state mark and `opts.text` without
+-- shortening the text; same options as Draw:button, of which only icon, text, sizePx, accent,
+-- disabled and urgent matter. It counts the icon at its largest, so it never comes up short.
+function Draw:buttonWidth(h, opts)
+    local sizes = Taca.Theme.SIZES
+    local padding = math.min(sizes.padding, h * 0.2)
+    local iconSize = h - 2 * padding
+    local grow = math.max(1, h / sizes.buttonMinH)
+    local width = 2 * padding
+    if opts.icon then
+        width = width + iconSize + padding
+    end
+    if opts.disabled or opts.urgent then
+        width = width + math.min(iconSize, sizes.small * 1.5 * grow) + padding
+    end
+    local textSize = opts.sizePx or sizes.label * grow
+    return width + self.render.textWidth(textSize, opts.text, opts.accent)
+end
+
+-- A large button: optional icon on the left, text beside it. Without `sizePx` the text and the
+-- state mark grow with the button's height over the 96 px minimum, so a button drawn at a UI
+-- scale of 160% has 160% text.
 -- opts = { icon, text, sizePx, hover, disabled, accent, urgent }
 function Draw:button(rect, opts)
     local sizes = Taca.Theme.SIZES
@@ -121,7 +164,8 @@ function Draw:button(rect, opts)
         textX = textX + iconSize + padding
     end
 
-    local markSize = math.min(iconSize, sizes.small * 1.5)
+    local grow = math.max(1, h / sizes.buttonMinH)
+    local markSize = math.min(iconSize, sizes.small * 1.5 * grow)
     local markName = nil
     if opts.disabled then
         markName = Taca.Theme.STATE_MARKS.disabled
@@ -137,7 +181,8 @@ function Draw:button(rect, opts)
 
     if opts.text then
         local area = { x = textX, y = box.y, w = math.max(0, textRight - textX), h = h }
-        self:label(area, opts.text, opts.sizePx or sizes.label, textName, "left", opts.accent)
+        local textSize = opts.sizePx or sizes.label * grow
+        self:label(area, opts.text, textSize, textName, "left", opts.accent)
     end
 end
 
@@ -163,10 +208,11 @@ function Draw:tile(rect, opts)
         self:icon(opts.icon, rect.x + (rect.w - iconSize) / 2, rect.y + padding, iconSize, textName)
     end
     if opts.text then
+        local edge = padding / 2
         local area = {
-            x = rect.x + padding,
+            x = rect.x + edge,
             y = rect.y + rect.h - sizePx - padding,
-            w = rect.w - 2 * padding,
+            w = rect.w - 2 * edge,
             h = sizePx,
         }
         self:label(area, opts.text, sizePx, textName, "center", false)

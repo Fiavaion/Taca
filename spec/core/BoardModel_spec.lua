@@ -154,6 +154,53 @@ describe("BoardModel", function()
             assert.same({ "fuel:v6", "fuel:v7", "fuel:v8", "fuel:v9", "fuel:v10" }, keys(second))
         end)
 
+        describe("a smaller page for a larger UI scale", function()
+            local function pageSizeBoard(pageSize, total, page)
+                return Board.build({
+                    attention = items(total),
+                    pageSize = pageSize,
+                    pages = { attention = page },
+                })
+            end
+
+            it("shows that many cards and pages by it", function()
+                local first = column(pageSizeBoard(2, 7, 1), "attention")
+                assert.same({ "fuel:v1", "fuel:v2" }, keys(first))
+                assert.equals(4, first.pageCount)
+                assert.is_true(first.hasMore)
+                local last = column(pageSizeBoard(2, 7, 4), "attention")
+                assert.same({ "fuel:v7" }, keys(last))
+            end)
+
+            it("reaches every card exactly once by paging", function()
+                for _, pageSize in ipairs({ 1, 2, 3, 4, 5 }) do
+                    local seen = {}
+                    local board = pageSizeBoard(pageSize, 23, 1)
+                    local pageCount = column(board, "attention").pageCount
+                    for page = 1, pageCount do
+                        local col = column(pageSizeBoard(pageSize, 23, page), "attention")
+                        assert.is_true(#col.cards <= pageSize)
+                        for _, key in ipairs(keys(col)) do
+                            seen[#seen + 1] = key
+                        end
+                    end
+                    assert.equals(23, #seen)
+                    assert.equals("fuel:v23", seen[23])
+                end
+            end)
+
+            it("never shows more than five, and ignores a size that is not a number", function()
+                assert.equals(5, #column(pageSizeBoard(9, 23, 1), "attention").cards)
+                assert.equals(5, #column(pageSizeBoard("big", 23, 1), "attention").cards)
+                assert.equals(1, #column(pageSizeBoard(0, 23, 1), "attention").cards)
+                assert.equals(2, #column(pageSizeBoard(2.9, 23, 1), "attention").cards)
+            end)
+
+            it("defaults to five", function()
+                assert.equals(5, #column(pageSizeBoard(nil, 23, 1), "attention").cards)
+            end)
+        end)
+
         it("pages each column on its own", function()
             local jobsList = {}
             for index = 1, 12 do
@@ -324,14 +371,32 @@ describe("BoardModel", function()
     end)
 
     describe("next up", function()
-        local function nextCards(adviceList, vehicles, favourites)
+        -- Built for a game that can show a field on the map, unless a spec says otherwise.
+        local function nextCards(adviceList, vehicles, favourites, canShowField)
             local board = Board.build({
                 advice = adviceList,
                 vehicles = vehicles or {},
                 favourites = favourites,
+                canShowField = canShowField ~= false,
             })
             return column(board, "next").cards
         end
+
+        it("has no button when no vehicle is suitable and the field cannot be shown", function()
+            local cards = nextCards(
+                { advice(4, "sow") },
+                { vehicle({ tools = { "plough" } }) },
+                nil,
+                false
+            )
+            assert.same({
+                key = "field:4",
+                icon = "field_sow",
+                stringId = "field.sow",
+                args = { field = "4" },
+                urgent = false,
+            }, cards[1])
+        end)
 
         it("leaves out fields that only need to wait", function()
             local cards = nextCards({
@@ -533,7 +598,8 @@ describe("BoardModel", function()
         end)
 
         it("has no unfilled placeholders left after the models' arguments are filled", function()
-            local args = { vehicle = "Fendt 942", field = "12", animals = "Cow barn" }
+            local args =
+                { vehicle = "Fendt 942", field = "12", animals = "Cow barn", done = 3, total = 9 }
             for id, entry in pairs(Taca.Strings.TABLES.en) do
                 if belongsToBoard(id) then
                     assert.is_nil(Taca.Strings.label(id, args):find("{", 1, true), id)
@@ -547,10 +613,11 @@ describe("BoardModel", function()
                 if belongsToBoard(id) then
                     for _, text in ipairs({ entry.label, entry.speak }) do
                         for name in text:gmatch("{(%w+)}") do
-                            assert.is_true(
-                                name == "vehicle" or name == "field" or name == "animals",
-                                id .. " uses {" .. name .. "}"
-                            )
+                            local known = name == "vehicle" or name == "field" or name == "animals"
+                            -- The scan progress line is filled by the board view itself.
+                            local progress = id == "board.scanning"
+                                and (name == "done" or name == "total")
+                            assert.is_true(known or progress, id .. " uses {" .. name .. "}")
                         end
                     end
                 end
@@ -577,6 +644,7 @@ describe("BoardModel", function()
                 attention = items(2),
                 jobs = { job(1) },
                 advice = { advice(1, "sow") },
+                canShowField = true,
             })
             for _, col in ipairs(board.columns) do
                 assert.is_true(Taca.Strings.has(col.titleId), col.titleId)

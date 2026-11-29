@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<modDesc descVersion="114">
+    <author>Fiavaion</author>
+    <version>0.1.0.0</version>
+    <title>
+        <en>Taca</en>
+    </title>
+    <description>
+        <en><![CDATA[Play with one hand: the mouse steers, the mouse wheel sets the speed, and single clicks open an Action Wheel and a Farm Board.
+
+Single-player. Free and open source under the MIT licence.]]></en>
+    </description>
+    <iconFilename>icon_Taca.dds</iconFilename>
+    <multiplayer supported="false"/>
+    <l10n filenamePrefix="l10n/l10n"/>
+
+    <extraSourceFiles>
+        <sourceFile filename="src/main.lua"/>
+    </extraSourceFiles>
+
+    <!-- Global actions: no category, registered from the game's global player action
+         events so they work on foot and in a vehicle (docs/engine/control.md D). -->
+    <actions>
+        <action name="TACA_LOOK"/>
+        <action name="TACA_WHEEL"/>
+        <action name="TACA_TOOL"/>
+        <action name="TACA_BOARD"/>
+        <action name="TACA_STOP"/>
+        <action name="TACA_FASTER"/>
+        <action name="TACA_SLOWER"/>
+    </actions>
+
+    <!-- Single buttons only (CTL-10), and all on the mouse, so the default set needs one
+         hand. The left button and the wheel are read from mouse events and need no entry.
+         Actions without an entry here have no default key until the game's own default
+         bindings are known (spike S11); the player binds them in the controls menu. -->
+    <inputBinding>
+        <actionBinding action="TACA_LOOK">
+            <binding device="KB_MOUSE_DEFAULT" input="MOUSE_BUTTON_RIGHT"/>
+        </actionBinding>
+        <actionBinding action="TACA_WHEEL">
+            <binding device="KB_MOUSE_DEFAULT" input="MOUSE_BUTTON_MIDDLE"/>
+        </actionBinding>
+        <actionBinding action="TACA_BOARD">
+            <binding device="KB_MOUSE_DEFAULT" input="MOUSE_BUTTON_X1"/>
+        </actionBinding>
+    </inputBinding>
+</modDesc>

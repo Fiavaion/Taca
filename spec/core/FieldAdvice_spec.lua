@@ -44,6 +44,13 @@ describe("FieldAdvice", function()
             }, advice)
         end)
 
+        it("suggests mowing ready grass, below a harvest in urgency", function()
+            local advice = suggest({ stage = "ready", mown = true, crop = "Grass" })
+            assert.equals("mow", advice.action)
+            assert.equals("field.mow", advice.stringId)
+            assert.is_true(advice.urgency < suggest({ stage = "ready" }).urgency)
+        end)
+
         it("harvests whatever else is true of the field", function()
             local advice = suggest({
                 stage = "ready",
@@ -215,11 +222,12 @@ describe("FieldAdvice", function()
         it("names the tool kinds each step needs", function()
             local tools = Taca.FieldAdvice.TOOL_FOR
             assert.same({ "header" }, tools.harvest)
+            assert.same({ "mower" }, tools.mow)
             assert.same({ "plough" }, tools.plough)
             assert.same({ "cultivator" }, tools.cultivate)
             assert.same({ "spreader" }, tools.lime)
             assert.same({ "seeder" }, tools.sow)
-            assert.same({ "spreader", "sprayer" }, tools.fertilise)
+            assert.same({ "spreader", "sprayer", "fertiliser" }, tools.fertilise)
             assert.same({ "sprayer" }, tools.weed)
         end)
     end)

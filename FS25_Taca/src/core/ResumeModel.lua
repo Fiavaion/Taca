@@ -71,7 +71,6 @@ function ResumeModel.build(input)
         titleId = "resume.title",
         lines = lines,
         primary = primary,
-        secondary = { stringId = "ui.close", command = "overlay.close" },
     }
 end
 

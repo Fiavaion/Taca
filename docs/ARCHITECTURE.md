@@ -35,7 +35,7 @@ Rules:
 2. `src/commands/`, `src/control/`, `src/ui/`, `src/diag/`, `src/bridge/` may use core and the
    `ports` table they are handed. They never touch a game global either.
 3. `src/engine/` implements the ports. Every function that calls the game carries a comment
-   `-- verified: docs/engine/<file>.md "<entry heading>"`. A call with no ledger entry is not
+   naming the ledger file and entry, `-- control.md: <entry heading>`. A call with no ledger entry is not
    written; it becomes an open item instead.
 4. The code must be valid in **both** Lua 5.1 (unit tests) and Luau (the game). No Luau-only
    syntax (`continue`, `+=`, type annotations, `if-then-else` expressions, string interpolation)
@@ -102,7 +102,7 @@ Milliseconds since mission start as a number, passed in as `nowMs` or `dtMs`.
 
 ## 4. The state snapshot
 
-Built by `Taca.StateBuilder.build(ports, nowMs)` (in `src/commands/`, pure given ports) and
+Built by `Taca.StateBuilder.build(services)` (in `src/commands/`, pure given ports) and
 handed to `canRun`/`run`. Plain tables only. Absent facts are `nil`, never guessed.
 
 ```lua
@@ -111,7 +111,8 @@ state = {
   context = "vehicle" | "foot",
   paused = false,
   mode = "drive" | "look" | "tool" | "walk",              -- from ModeMachine
-  overlay = nil | "wheel" | "board" | "picker" | "resume",
+  overlay = nil | "wheel" | "board" | "picker" | "resume" | "settings" | "actions",
+  supports = { save = false, showField = false, sendWorker = false },   -- see below
   vehicle = nil | {
     id = "uniqueId", name = "Fendt 942",
     speedKph = 0, direction = 1,              -- 1 forward, -1 reverse
@@ -138,8 +139,15 @@ state = {
 }
 ```
 
-`kind` is one of `seeder`, `plough`, `cultivator`, `sprayer`, `spreader`, `mower`, `header`,
-`trailer`, `loader`, `baler`, `other`.
+`supports` says what this game build lets Taca do at all, read from the ports' `can...`
+functions. A command that needs one has `canRun = Taca.StateBuilder.supported(name)` and
+answers `not_supported` without it, so a screen shows it dimmed instead of offering a button
+that cannot work. All three are false until an in-game check names the game call (spikes S4,
+S8).
+
+`kind` is one of `seeder`, `plough`, `cultivator`, `sprayer` (takes herbicide), `spreader`
+(takes lime), `fertiliser` (manure, slurry: fertilises only), `mower`, `header`, `trailer`,
+`loader`, `baler`, `other`.
 
 ## 5. Ports (the adapter interface)
 
@@ -152,31 +160,39 @@ ports.clock.nowMs() -> number
 
 ports.game.isPaused() -> bool            ports.game.setPaused(bool)
 ports.game.timeScale() -> number         ports.game.stepTimeScale(+1|-1)
-ports.game.save()                        ports.game.day() -> int, minuteOfDay
+ports.game.canSave() -> bool             ports.game.save()
+ports.game.day() -> int, minuteOfDay
 ports.game.loadedMods() -> { "FS25_x", ... }
 ports.game.context() -> "vehicle"|"foot"|"menu"
+ports.game.info() -> { modVersion, gameVersion, hooks = {names}, actions = {names}, specializations = {names} }
+ports.game.log(line)                     -- one line to log.txt, already prefixed
+ports.game.registerConsole(name, help, fn(argsText) -> text)   -- removed again on unload
 
 ports.vehicle.snapshot() -> table|nil    -- the `state.vehicle` table above
 ports.vehicle.setMotor(bool)
-ports.vehicle.setSteer(axis)             -- -1..1, called every frame in drive mode
-ports.vehicle.setTargetSpeed(kph, direction)   -- 0 kph = hold stopped
+ports.vehicle.setSteer(axis)             -- -1..1, called every frame Taca steers (not while a worker or the steering assist does)
+ports.vehicle.setTargetSpeed(kph, direction)   -- called every frame; 0 kph = hold stopped.
+                                         -- Uses the game's own cruise control (minimalism ladder)
 ports.vehicle.stop()                     -- brake to stop, cruise off
-ports.vehicle.setCruise(bool)            ports.vehicle.setLights(bool)
+ports.vehicle.setLights(bool)
 ports.vehicle.setBeacon(bool)            ports.vehicle.changeDirection()
 ports.vehicle.nextCamera()               ports.vehicle.lookBehind(bool)
 ports.vehicle.setToolAxes(x, y, pairIndex)  -- tool mode; (0,0) stops all axes
 ports.vehicle.toolAxisPairs() -> int
 
-ports.tool.setLowered(toolId|nil, bool)  -- nil = all attached tools
-ports.tool.setUnfolded(toolId|nil, bool) ports.tool.setOn(toolId|nil, bool)
+ports.tool.setLowered(target, bool)      -- target: nil = the selected tool, "all" = every
+ports.tool.setUnfolded(target, bool)     --   attached tool that can, or one tool's id
+ports.tool.setOn(target, bool)
 ports.tool.attachNearest()               ports.tool.detachSelected()
-ports.tool.toggleTip()                   ports.tool.togglePipe()
-ports.tool.toggleCover()                 ports.tool.selectNext()
+ports.tool.toggleTip()                   -- these three act on the selected tool if it can,
+ports.tool.togglePipe()                  --   else on the first attached tool that can
+ports.tool.toggleCover()
+ports.tool.selectNext()                  -- the game's own cycle, which includes the vehicle itself
 
 ports.assist.setWorker(bool)             ports.assist.setSteer(bool)
 ports.assist.toggleLines()
 
-ports.fleet.list() -> { vehicleCard, ... }   -- see FleetModel
+ports.fleet.list() -> { vehicleCard, ... }   -- see FleetModel; fills are { kind, name, pct }
 ports.fleet.enter(vehicleId)             ports.fleet.leave()
 
 ports.player.snapshot() -> table|nil     -- the `state.foot` table above
@@ -184,25 +200,28 @@ ports.player.setWalk(forward, run)       -- forward -1..1, called every frame wh
 ports.player.enterNearest()
 
 ports.camera.setLookEnabled(bool)        -- true: mouse moves the camera; false: it does not
+ports.camera.setZoomEnabled(bool)        -- false: the mouse wheel sets speed, so it must not zoom
 ports.input.mouseDelta() -> dx, dy       -- since last frame, normalised screen units
-ports.input.setCursor(bool)              ports.input.setWheelCaptured(bool)
+ports.input.setCursor(bool)
 
 ports.ai.activeJobs() -> { jobCard, ... }    -- see JobsModel
 ports.ai.subscribe({ started = fn(jobCard), stopped = fn(stopInfo) })   ports.ai.unsubscribe()
                                              -- stopInfo = { jobId, vehicleId, vehicleName, reasonClass }
 ports.ai.stopJob(jobId)
-ports.ai.sendToField(vehicleId, fieldId)     -- BRD-10, only if spike S8 passes
+ports.ai.canSendToField() -> bool            -- false until spike S8 passes
+ports.ai.sendToField(vehicleId, fieldId)     -- BRD-10
 
 ports.fields.list() -> { { id, name, areaHa, x, z }, ... }   -- owned fields only
 ports.fields.scan(fieldId) -> fieldSnapshot|nil              -- see FieldAdvice; expensive
 ports.fields.rules() -> { plough = bool, lime = bool, weeds = bool }
-ports.fields.showOnMap(fieldId)
+ports.fields.canShowOnMap() -> bool          ports.fields.showOnMap(fieldId)
 
 ports.animals.list() -> { { id, name, foodPct, waterPct, count }, ... }
 
 ports.storage.loadSettings() -> table    ports.storage.saveSettings(table)
 ports.storage.loadSave() -> table|nil    ports.storage.saveSave(table)
 ports.storage.writeDiag(name, text)      ports.storage.settingsPath() -> string
+ports.storage.onGameSave(fn)             -- fn() runs each time the game saves
 
 ports.sound.play(cueId)
 ports.render.*                           -- see section 9
@@ -235,9 +254,10 @@ reg:setMinInterval(ms)
 `unknown_command`; context mismatch → `wrong_context`; same id accepted less than
 `minIntervalMs` ago (and not `repeatable`) → `too_soon`; `canRun` false → its reason; then
 `pcall(run)`. A thrown error becomes `ok = false, reason = "engine_error"` and is logged; it
-never propagates (CMD-3). `source` is `"mouse" | "wheel" | "board" | "console" | "bridge" |
-"voice" | "sequence" | "test"`. The rate limit applies per command id and only to accepted
-dispatches.
+never propagates (CMD-3). `source` says who asked: `"input"` (a button or key), `"mouse"`
+(smart click), `"wheel"`, `"board"` (any full-screen view), `"actions"`, `"console"`,
+`"check"`, `"sequence"`, `"code"`, and from M5 `"bridge"` and `"voice"`. The rate limit
+applies per command id and only to accepted dispatches.
 
 `ports` reaches `run` through `reg.ports` (set once by `main.lua`); `dispatch` passes it as the
 third argument.
@@ -275,21 +295,23 @@ through `services` and the game through `ports` (also passed as `run`'s third ar
 | `mode.tool` | vehicle | toggle Tool mode | `not_supported` |
 | `mode.toolaxes` | vehicle | next axis pair | `not_supported` |
 | `mode.walk` | foot | walk latch on/off | — |
+| `walk.stop` | foot | stand still: Stop on foot (`repeatable`) | — |
 | `walk.faster` / `walk.slower` | foot | one pace step (`repeatable`) | — |
 | `foot.enter` | foot | enter the nearest vehicle | `nothing_in_range` |
-| `smart.click` | any | run the single hinted action (off by default) | `disabled` |
+| `smart.click` | any | run the single hinted action (off by default); the router sends it only when it can run, so an ordinary click says nothing | `disabled`, `nothing_in_range` |
 | `work.start` / `work.stop` | vehicle | run the work sequence (section 7) | `no_tool`, `busy` |
 | `game.wheel` / `game.board` | any | open the overlay | — |
 | `game.pause` | any | toggle pause | — |
 | `game.time.faster` / `.slower` | any | time-scale step | — |
-| `game.save` | any | save the game | `busy` |
+| `game.save` | any | save the game | `not_supported`, `busy` |
 | `worker.stop` | any | `args.jobId` | `no_job` |
-| `worker.send` | any | `args.vehicleId`, `args.fieldId` (S8) | `disabled` |
-| `field.show` | any | `args.fieldId` on the map | `no_field` |
+| `worker.send` | any | `args.vehicleId`, `args.fieldId` (S8) | `not_supported` |
+| `field.show` | any | `args.fieldId` on the map | `not_supported`, `no_field` |
 | `board.dismiss` | any | `args.key`: hide one attention item until it recurs | `not_found` |
 | `wheel.more` | any | switch the open wheel to its other ring | — |
 | `overlay.close` | any | close whichever overlay is open | — |
 | `game.settings` | any | open the Taca settings overlay | — |
+| `game.actions` | any | open the "All actions" screen | — |
 | `speech.again` / `speech.read` / `voice.listen` | any | M5–M6, sent over the bridge | `disabled` |
 
 No command spends money, sells, deletes or resets anything (D14). A spec asserts the catalogue
@@ -372,15 +394,17 @@ p:step(+1|-1)  p:stop()  p:output() -> forward, run
 ## 9. UI
 
 Drawing goes through `ports.render`, a thin immediate-mode surface in **reference pixels**
-(1920×1080, origin top-left, y down). The engine adapter converts to the game's normalised
-bottom-left coordinates and applies the UI scale. UI code never sees normalised units.
+(1920 wide, height from the aspect ratio, origin top-left, y down). The engine adapter only
+converts to the game's normalised bottom-left coordinates; the views apply Taca's own
+`ui.scalePct` setting themselves, and the game's UI scale is not applied on top of it. UI code
+never sees normalised units.
 
 ```
 render.rect(x, y, w, h, colour)                 -- colour = { r, g, b, a } 0..1
 render.frame(x, y, w, h, thickness, colour)
 render.icon(iconId, x, y, size, colour)
 render.text(x, y, sizePx, text, colour, align, bold)   -- align "left"|"center"|"right"
-render.textWidth(sizePx, text) -> px
+render.textWidth(sizePx, text, bold) -> px
 render.screen() -> widthPx, heightPx            -- always 1920 wide; height from aspect
 ```
 
@@ -396,7 +420,12 @@ Core modules compute what to draw and where; `src/ui/*.lua` walks those results 
   north. `WheelLayout.sliceAt(dx, dy, slices, deadRadius) -> index|nil`.
 - `Taca.WheelConfig` — which command sits in which slot for each context and ring. Fixed
   (ACT-3, D11). A spec asserts no command moves between openings.
+- `Taca.ActionsConfig` — the fixed order of the "All actions" screen: every command with no
+  slice and no mouse button of its own (G3). `spec/commands/reach_spec.lua` fails when a
+  command is on neither the wheel, this list, nor a named mouse route.
 - `Taca.BoardModel` — three columns of at most 5 cards plus "More" (BRD-5).
+  `BoardModel.build(input)` takes `input.pageSize` (1 to 5): the Farm Board passes the number
+  of cards that fit one column at the current scale.
 - `Taca.Toasts` — queue, de-duplication, timing (BRD-8).
 
 Every drawable element is described as `{ icon, stringId, args }` so the label and the `speak`
@@ -417,6 +446,7 @@ services.attention  AttentionModel           services.jobs       JobsModel
 services.fleet      FleetModel               services.activity   ActivityLog
 services.scanner    FieldScanner             services.toasts     Toasts
 services.flags      plain table of latches, e.g. flags.lookBehind
+services.vehicles() -> the fleet list as last read (every 2 s, and when a screen opens)
 services.state()    -> a fresh state snapshot (section 4)
 services.dispatch(id, args, source) -> result    -- builds the state and calls the registry
 ```
@@ -429,17 +459,35 @@ services.dispatch(id, args, source) -> result    -- builds the state and calls t
 click belongs to it and none reaches the game (ACT-6). An overlay whose view has
 `usesCursor = true` shows the real cursor and pauses the game when the `board.pause` setting is
 on (BRD-7); the Action Wheel does neither, and tracks its pointer from mouse movement so the
-vehicle keeps its steering angle and speed.
+vehicle keeps its steering angle and speed. When one of the game's own menus opens, the app
+calls `yieldToMenu()`: the overlay closes and the cursor is left showing for the menu.
+
+The views: `ActionWheel`, `FarmBoard`, `VehiclePicker` (with `TagEditor`), `ResumeCard`,
+`SettingsView` and `ActionsView`. `ActionsView` is a paged grid of `Taca.ActionsConfig`'s
+commands; one that cannot run now is dimmed in place and the bottom line gives its reason
+while the pointer is on it.
 
 Each view is a module with `View.new(services)` returning a table with the optional methods
 listed at the top of `Overlays.lua`. Views draw only through `Taca.Draw` (`src/ui/Draw.lua`),
 which wraps `ports.render` and applies the accessibility rules (mark icons for disabled and
-urgent, shortening text to fit, minimum target size). Views lay themselves out at the
-`ui.scalePct` setting, capped with `Draw:fitScale` so every control stays on screen (CFG-3).
-The same rectangles are used for drawing and for hit-testing.
+urgent, shortening text to fit, minimum target size). The same rectangles are used for
+drawing and for hit-testing.
+
+`Taca.ViewKit` (`src/ui/ViewKit.lua`) holds what the full-screen views share: hit targets and
+hover (`add`, `targetAt`, `pointer`, `click`, `describeAt`), the title and Close header, the
+"More" page button, and the layout of the HUD's bottom bar (`bottomBar`, `hintRoom`). The
+header records where Close is (`view.closeRect`).
+
+Scale rule (CFG-3, BRD-5): at `ui.scalePct` = S every control and text is drawn S times its
+100% size, capped with `Draw:fitScale` at the largest scale where one item per page still
+fits the screen (`ViewKit.frame`). A view then shows as many items per page as fit
+(`ViewKit.fitCount`) and the rest is reached with "More"; nothing is drawn off screen and
+nothing shrinks below the scale the player chose.
 
 Always-on HUD pieces (`ModeIndicator`, `ToastView`, `HintBar`) are not overlays: they have
-`draw(state)` only and are drawn every frame when no full-screen overlay hides them.
+`draw(state)` only and are drawn every frame when no full-screen overlay hides them. Notices
+are drawn after the overlay: under a full-screen view only urgent ones show, to the left of
+its Close button.
 
 ## 10. Farm Board models
 
@@ -466,8 +514,10 @@ FieldAdvice.suggest(fieldSnapshot, rules) -> { action, urgency, stringId, args }
 fieldSnapshot = { id, name, areaHa, crop = nil|"Wheat",
                   stage = "empty"|"sown"|"growing"|"ready"|"withered"|"harvested",
                   ground = "stubble"|"cultivated"|"ploughed"|"sown"|"grass"|"other",
+                  mown = bool,   -- grass: cut with a mower, grows back
                   needsLime = bool, needsPlough = bool, hasWeeds = bool, canFertilise = bool }
--- action: "harvest" | "plough" | "cultivate" | "lime" | "sow" | "fertilise" | "weed" | "wait"
+-- stage may also be "unknown" (no growth test matched): the advice is then "wait"
+-- action: "harvest" | "mow" | "plough" | "cultivate" | "lime" | "sow" | "fertilise" | "weed" | "wait"
 ```
 
 `Taca.FieldClassifier` (core) turns the raw numbers the game reports (growth state, fruit
@@ -500,13 +550,31 @@ defaults" all read this list.
 scripted checks that stand in for a person where a log line can prove the result).
 `Taca.StateDump` serialises the state snapshot, jobs and attention items.
 
-## 14. Lifecycle (`src/main.lua`)
+## 14. App and lifecycle
 
-1. Create `Taca`, load the manifest, install the log sink.
-2. `Taca.App.new(ports)` wires registry, sequencer, models, control loops and UI. `App` is
-   pure given ports, so the whole mod runs under the fake engine in specs.
-3. Start-up is idempotent and runs from `loadMap` or, if that was skipped, the first `update`
-   (R§3.4). Every hook goes through `Taca.HookLedger`, which restores them all in `deleteMap`.
+`Taca.App` (`src/app/App.lua`) wires everything and is pure given `ports`, so the whole mod
+runs under the fake ports in specs. The engine side calls only these:
+
+```lua
+local app = Taca.App.new(ports, { version = "0.1.0" })
+app:start()                 -- idempotent: settings, save data, commands, views, AI events, self-test block
+app:stop()                  -- cancels a running sequence, closes the overlay, unsubscribes, hands the camera back; safe to call twice. Settings are written when they change, the save data when the game saves.
+app:update(dtMs)            -- once per frame while the game runs
+app:draw()                  -- once per frame, also while the game is paused
+app:pointer(xPx, yPx)       -- cursor position in reference pixels (only matters under a cursor overlay)
+app:input(name) -> bool     -- one discrete input; true when Taca used it
+app.services                -- section 9
+```
+
+`name` is one of `Taca.InputRouter.INPUTS`: `primary` (the main click), `look`, `tool`,
+`wheel`, `board`, `stop`, `faster`, `slower`. `Taca.InputRouter`
+(`src/control/InputRouter.lua`, pure) decides what each means in the current context, mode and
+overlay and dispatches a command; nothing else maps inputs to commands (D7).
+
+`FS25_Taca/src/main.lua` creates `Taca`, loads the manifest and hands over to `Taca.Mod`
+(`src/engine/Mod.lua`), the only mod event listener. Start-up runs from `loadMap` or, if that
+was skipped, the first `update` (R§3.4), and is idempotent. Every hook goes through the
+engine's `Taca.HookLedger`, which restores them all in `deleteMap`.
 
 ## 15. Testing
 
@@ -522,3 +590,84 @@ scripted checks that stand in for a person where a log line can prove the result
 
 The fake engine proves our code does what the ledger says the game expects. It cannot prove
 the ledger is right; only the in-game checks can.
+
+## 16. Engine layer (`src/engine/`)
+
+The only code that touches game globals. Rules for every file here:
+
+- **No engine global at load time.** A file may only read game globals inside functions, so
+  the group loads in a spec before the fake engine is installed and in the game before the
+  mission exists.
+- **Every engine call cites its ledger entry** in a comment naming the file and the entry's
+  heading: `-- control.md: Drivable:setSteeringInput`.
+  A call with no entry in `docs/engine/*.md` is not written; the ledger is extended first, with
+  evidence from `.scratch/reference/`, and its status (VERIFIED / PARTIAL) decides the guard.
+- **PARTIAL calls are guarded.** Go through `engine:call(obj, "method", ...)`, which returns
+  `false, "not_supported"` when the method is missing and `false, "engine_error"` (one log line
+  per method) when it throws. A port function never throws into the game loop.
+- **Ports return neutral data only**: plain tables, strings and numbers, never an engine
+  object. Vehicle ids are `engine:vehicleId(vehicle)`.
+- **Hooks only through `engine.hooks`** (a `Taca.HookLedger`) and message subscriptions only
+  through `engine:subscribe`, so `Taca.Mod` can undo all of them on unload (D10).
+- Licence: technique may be learned from any reference mod, code only from MIT ones with an
+  attribution comment (RESEARCH §9).
+
+```lua
+-- Taca.Engine (src/engine/Engine.lua): shared helpers, one instance per mission
+engine.hooks                         -- HookLedger
+engine.sink                          -- { input = fn(name) -> used, pointer = fn(xPx, yPx) }: set by Taca.Mod to the app
+engine.registered                    -- { actions = {names}, specializations = {names} } for the self-test block
+engine:screen() -> 1920, heightPx    engine:toScreen(xPx, yPx) -> xNorm, yNorm
+engine:toReference(xNorm, yNorm) -> xPx, yPx
+engine:call(obj, method, ...)        -- -> ok, result | false, reason   (guarded method call)
+engine:value(obj, method, ...)       -- -> the first result, or nil if missing or it threw (reads)
+engine:has(obj, method) -> bool
+engine:mission() -> g_currentMission | nil
+engine:farmId() -> number | nil
+engine:controlledVehicle() -> vehicle | nil
+engine:vehicleId(vehicle) -> string | nil     engine:vehicleById(id) -> vehicle | nil
+engine:vehicleName(vehicle) -> string
+engine:raiseAction(actionName, release) -> ok, reason   -- run a game input action's own callback
+engine:subscribe(messageType, fn)    engine:unsubscribeAll()
+```
+
+Each adapter is a module `Taca.<Name>Adapter` with `new(engine) -> groups, lifecycle`:
+`groups` maps port group names to their tables (`{ vehicle = { snapshot = ..., ... } }`) and
+`lifecycle` is nil or `{ start = fn(), update = fn(dtMs), stop = fn() }`.
+`Taca.EnginePorts.build(engine) -> ports, lifecycles` merges them function by function, so
+two adapters can share a group, and stops start-up with a named error when a function of
+`EnginePorts.CONTRACT` (section 5 as a table) is missing, filled twice, or not listed. A spec
+holds `spec/support/fake_ports.lua` to the same table, so specs and the game see one surface.
+
+| File | Port groups | Ledger |
+|---|---|---|
+| `GameAdapter.lua` | `clock`, `game` | shell-ui.md C, state.md E |
+| `InputAdapter.lua` | `input` (and registers the `TACA_*` actions, routes mouse events) | shell-ui.md C, control.md D |
+| `RenderAdapter.lua` | `render` | shell-ui.md B |
+| `SoundAdapter.lua` | `sound` | shell-ui.md E |
+| `StorageAdapter.lua` | `storage` | state.md E |
+| `VehicleAdapter.lua` | `vehicle` (all but the tool axes) | control.md A, E, H |
+| `CameraAdapter.lua` | `camera` | control.md E |
+| `AssistAdapter.lua` | `assist` | control.md C, state.md A |
+| `PlayerAdapter.lua` | `player` | control.md F |
+| `ToolAdapter.lua` | `tool`, and `vehicle.setToolAxes` / `vehicle.toolAxisPairs` (plus `describe(vehicle)` for the vehicle snapshot) | control.md B, G |
+| `FleetAdapter.lua` | `fleet` | state.md C |
+| `AiAdapter.lua` | `ai` | state.md A |
+| `FieldsAdapter.lua` | `fields` | state.md B |
+| `AnimalsAdapter.lua` | `animals` | state.md D |
+| `EnginePorts.lua` | merges the above | |
+| `Mod.lua` | the mod event listener: start, update, draw, mouse, save, unload | shell-ui.md A |
+
+`Taca.ToolAdapter.describe(engine, vehicle) -> { tools = {...}, attachTarget = nil|{name}, hasToolAxes = bool }`
+supplies the tool part of `state.vehicle`, so `VehicleAdapter.snapshot` does not read
+implement internals itself.
+
+Engine specs run the real adapters against `spec/support/fake_engine.lua`, which installs
+stand-ins for the game globals the ledger names (`FakeEngine.install()` in `before_each`,
+`FakeEngine.uninstall()` in `after_each`). Each area keeps its own stand-ins in
+`spec/support/engine/<area>.lua`, built with `FakeEngine.define(name, value)` so they are
+removed again; a global that two areas fill (a class table, the settings object) uses
+`FakeEngine.extend(name, value)`, so the areas can be installed together. A stand-in
+implements exactly what the ledger entry says, with the ledger's argument order, so a spec
+fails when adapter and ledger disagree. `spec/engine/integration_spec.lua` installs every area
+and runs the real listener, adapters and app together.

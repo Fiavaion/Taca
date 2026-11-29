@@ -106,6 +106,9 @@ describe("Sequencer", function()
         end)
         register("vehicle.stop", function()
             order[#order + 1] = "stop"
+            if state.vehicle.brakeBroken then
+                return false, "engine_error"
+            end
             return true
         end)
     end
@@ -915,6 +918,15 @@ describe("Sequencer", function()
             assert.same({ "stop", "assist" }, order)
             assert.is_true(lastFinish().ok)
             assert.is_false(lastFinish().cancelled)
+        end)
+
+        it("cancels even when the brake itself failed: the player asked to stop", function()
+            longRun()
+            state.vehicle.brakeBroken = true
+            local result = reg:dispatch("vehicle.stop", state, {}, "wheel")
+            assert.is_false(result.ok)
+            assert.is_false(seq:isRunning())
+            assert.is_true(lastFinish().cancelled)
         end)
 
         it("is not cancelled by a Stop that was refused", function()

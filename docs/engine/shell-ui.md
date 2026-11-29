@@ -29,6 +29,13 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Evidence: mouseSteering/modDesc.xml:3-12 (author, version, title with language children), :217 (l10n), :219 (icon), :220 (multiplayer), :222-224 (extraSourceFiles), :226-229 (specializations), :231-237 (actions), :239-255 (inputBinding); vdTelemetry/vdTelemetry/modDesc.xml:93-105 (icon, multiplayer, l10n, extraSourceFiles, dependencies); farmhand/modDesc.xml:2-40 (minimal modDesc)
 - Notes: `category="VEHICLE"` seen in mouseSteering, additionalInputs. `axisType="HALF"` in mouseSteering and vehicleExplorer/modDesc.xml:62. `ONFOOT`/`MENU` categories are only in the skill doc ({SK}/basics/input-bindings.md), doc-grade. Description in CDATA is required by the GIANTS TestRunner (fsTools/src/fstools/pack.py:136-141). `iconFilename` may name a `.png` with the `.dds` beside it (additionalInputs/modDesc.xml:123); a ZIP mod without an icon is rejected, a folder mod loads (farmhand/modDesc.xml:17-27). Ship a 512x512 DXT1 `.dds`.
 
+### modDesc.xml global actions and actions without a default binding
+- Signature: `<action name="X"/>` with no `category` attribute, registered from the global player action events (control.md: Global on-foot actions); an `<action>` with no `<actionBinding>` entry has no default binding; `<multiplayer supported="false"/>`
+- Returns: n/a
+- Status: VERIFIED
+- Evidence: courseplay/modDesc.xml:463 (`CP_OPEN_INGAME_MENU`, no category) with courseplay/Courseplay.lua:140-152; taskList/modDesc.xml:265 (`TL_SHOW_TASKS`, no category) with taskList/main.lua:1038-1049; actions declared without any `actionBinding`: autoDrive/modDesc.xml:54-102 (e.g. `ADCallDriver`), additionalInputs/modDesc.xml:134-150 (e.g. `VD_AI_HIGH_BEAM_ON`); `supported="false"`: vehicleExplorer/modDesc.xml:50; single mouse buttons as default bindings: courseplay/modDesc.xml:436-438 (`MOUSE_BUTTON_RIGHT`), autoDrive/modDesc.xml:124-126 (`MOUSE_BUTTON_MIDDLE`, with `axisComponent="+" neutralInput="0" index="3"`)
+- Notes: Taca uses all four. That a mod default binding does not clash with a game default is NOT shown by any of these: the game's own default binding list is not on disk (control.md: Game default bindings).
+
 ### `<l10n filenamePrefix>` and language file naming
 - Signature: `<l10n filenamePrefix="l10n/l10n"/>` then `l10n/l10n_<lang>.xml` (`en`, `de`, `fr`, ...)
 - Returns: n/a
@@ -235,9 +242,16 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 ### Detecting other mods
 - Signature: `g_modIsLoaded[modName]` (boolean); `g_modManager:getModByName(name)` (table with `.version`, `.title`); `g_modManager:getActiveMods()` (list of such tables)
 - Returns: see signature
-- Status: VERIFIED (first three); `g_modNameToDirectory` UNVERIFIED
-- Evidence: mouseSteering/src/main.lua:51 and src/misc/MouseSteeringCameraRotation.lua:123; courseplay/Courseplay.lua:76, :270; autoDrive/register.lua:153, :350-356; `_G[modName]` is the other mod env (vdTelemetry Invoices.lua:97-99)
-- Notes: `g_modNameToDirectory`: no hit anywhere.
+- Status: VERIFIED (first three); iterating `g_modIsLoaded` with `pairs` PARTIAL; `g_modNameToDirectory` UNVERIFIED
+- Evidence: mouseSteering/src/main.lua:51 and src/misc/MouseSteeringCameraRotation.lua:123; courseplay/Courseplay.lua:76, :270; autoDrive/register.lua:153 (`g_modManager:getModByName(g_currentModName).version` at source time), :350-356 (`getActiveMods()` entries have `.title`); `_G[modName]` is the other mod env (vdTelemetry Invoices.lua:97-99)
+- Notes: `g_modNameToDirectory`: no hit anywhere. The entries of `getActiveMods()` show `.title` and `.version` only; no field holding the mod name is on disk, so Taca lists names from the keys of `g_modIsLoaded` (only ever indexed in the references, never iterated). In-game check: `tacaDump` lists the same mods as the mods screen.
+
+### Game version
+- Signature: none found
+- Returns: n/a
+- Status: UNVERIFIED
+- Evidence: no game-version global in any reference or doc (searched `g_gameVersion*`, `g_buildName`, `getGameVersion`); only `g_minModDescVersion` / `g_maxModDescVersion` ({SK}/giants-source/VERIFIED-FACTS.md:17-30)
+- Notes: `ports.game.info().gameVersion` is nil, so the self-test block prints "unknown". In-game check: `for k in pairs(_G) do if k:lower():find("version") then print(k) end end` in the console.
 
 ---
 
@@ -248,7 +262,7 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: entityId overlay
 - Status: VERIFIED
 - Evidence: {LD}/engine/Overlays/createImageOverlay.md; vehicleExplorer/VehicleSort.lua:1259; courseplay/scripts/gui/plots/CoursePlot.lua:33-36
-- Notes: Formats loaded in references: `.dds` (CoursePlot.lua:34-36), `.png` (base `dataS/menu/black.png`, `dataS/menu/base/graph_pixel.png`: {LD}/script/Wheels/WheelDebug.md:117). Ship `.dds`: the fsTools README warns the TestRunner flags a `.png` where a `.dds` is expected (README.md:85-90). Mod files via `Utils.getFilename(rel, g_currentModDirectory)`.
+- Notes: A load that fails returns `0`, not an error: base code tests `imageOverlay ~= 0` ({LD}/script/GUI/GuiOverlay.md:146-152) and guards `delete` with `overlayId ~= 0` ({LD}/script/GUI/Overlay.md:157, {SK}/lua-source-index/base/Overlay.lua:85-91). That a missing file gives `0` (rather than a throw) is inferred from that handling: PARTIAL, check in game. `RenderAdapter.icon` loads `Taca.MOD_DIRECTORY .. "icons/<iconId>.dds"` on first use, caches the id (or the failure) and draws an outlined square plus one warn line for a `0`. Formats loaded in references: `.dds` (CoursePlot.lua:34-36), `.png` (base `dataS/menu/black.png`, `dataS/menu/base/graph_pixel.png`: {LD}/script/Wheels/WheelDebug.md:117). Ship `.dds`: the fsTools README warns the TestRunner flags a `.png` where a `.dds` is expected (README.md:85-90). Mod files via `Utils.getFilename(rel, g_currentModDirectory)`.
 
 ### renderOverlay
 - Signature: `renderOverlay(entityId overlayId, float x, float y, float width, float height)`
@@ -290,14 +304,14 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: nothing
 - Status: VERIFIED
 - Evidence: {SK}/lua-source-index/base/Overlay.lua:85-91 (releases the texture file handle)
-- Notes: No `deleteOverlay` exists in the engine LUADOC. The same `delete` frees XML handles ({SK}/lua-source-index/base/GuiSoundPlayer.lua).
+- Notes: No `deleteOverlay` exists in the engine LUADOC. The same `delete` frees XML handles ({SK}/lua-source-index/base/GuiSoundPlayer.lua). `RenderAdapter`'s lifecycle `stop` deletes every icon overlay it created.
 
 ### drawFilledRect
-- Signature: `drawFilledRect(x, y, width, height, r, g, b, a)`
+- Signature: `drawFilledRect(x, y, width, height, r, g, b, a)`; x, y is the bottom-left corner, all normalised 0..1
 - Returns: nothing
-- Status: PARTIAL
-- Evidence: autoDrive/scripts/Hud/PullDownList.lua:158; mouseSteering/src/hud/MouseSteeringIndicatorDisplay.lua:192; {LD}/script/GUI/GuiElement.md:498-501 and ButtonElement.md:240 (base debug code)
-- Notes: Not in the engine LUADOC, but the argument order is consistent across AutoDrive, mouseSteering and base. Axis-aligned, colour only, no texture or rotation.
+- Status: VERIFIED (call shape); alpha blending PARTIAL
+- Evidence: base game code calls it with this shape: {LD}/script/GUI/Gui.md:401-404 (`absPosition[1] - xPixel, absPosition[2] - yPixel, absSize[1] + 2 * xPixel, yPixel, 1, 0.5, 0, 1`; `absPosition` is the bottom-left corner), {LD}/script/GUI/GuiElement.md:498-501, {LD}/script/GUI/PictureElement.md:70-72, {LD}/script/GUI/ButtonElement.md:240 (a 0.7 alpha), {LD}/script/Debug/DebugDensityMap.md:105 (`math.max(color[4], 0.5)`); autoDrive/scripts/Hud/PullDownList.lua:158 (0.9 alpha); mouseSteering/src/hud/MouseSteeringIndicatorDisplay.lua:192
+- Notes: Not in the engine LUADOC, but base GUI code (several classes) passes `x, y, w, h, r, g, b, a` in that order. Axis-aligned, colour only, no texture or rotation. One engine call per rectangle, so `RenderAdapter.rect` and `frame` use it instead of a tinted pixel overlay. Several callers pass an alpha below 1, which implies blending; the visible result is still to be checked in game (open items).
 
 ### drawLine2D
 - Signature: `drawLine2D(x1, y1, x2, y2, width, r, g, b, a)`
@@ -311,7 +325,7 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: n/a
 - Status: PARTIAL
 - Evidence: courseplay/scripts/gui/hud/CpBaseHud.lua:185 and scripts/gui/plots/CoursePlot.lua:33 (`graph_pixel.dds` tinted with `setOverlayColor`); {LD}/script/Wheels/WheelDebug.md:117 and {SK}/lua-source-index/VehicleDebug.lua:493 (`.png`); vehicleExplorer/VehicleSort.lua:1259 (`black.png`); autoDrive/scripts/Hud/HudIcon.lua:11 and courseplay CpBaseHud.lua:107 (`g_baseUIFilename`, `g_colorBgUVs`)
-- Notes: The pixel colour is not stated anywhere (both mods tint it, so presumably white). `g_baseUIFilename` and `g_colorBgUVs` are only used, never defined, on disk. `g_plainColorSliceId` is used by base HUD code ({SK}/lua-source-index/base/StatusBar.lua:31): PARTIAL. Prefer `graph_pixel.dds` + `setOverlayColor`, or ship a small white DDS inside the mod (no dependency on base paths).
+- Notes: The pixel colour is not stated anywhere (both mods tint it, so presumably white). `g_baseUIFilename` and `g_colorBgUVs` are only used, never defined, on disk. `g_plainColorSliceId` is used by base HUD code ({SK}/lua-source-index/base/StatusBar.lua:31): PARTIAL. Not used by Taca: `RenderAdapter.rect` draws with `drawFilledRect` (one call, no texture). Keep this as the route if `drawFilledRect` ever fails the in-game check.
 
 ### Overlay class
 - Signature: `Overlay.new(filename, x, y, width, height [, customMt])`; `:setColor(r,g,b,a)`; `:setUVs({8 values})`; `:setPosition(x,y)`; `:setDimension(w,h)`; `:setRotation(rad, centerX, centerY)`; `:setAlignment(vertical, horizontal)` with `Overlay.ALIGN_VERTICAL_TOP/MIDDLE/BOTTOM`, `Overlay.ALIGN_HORIZONTAL_LEFT/CENTER/RIGHT`; `:setIsVisible(bool)`; `:render([clipX1, clipY1, clipX2, clipY2])`; `:delete()`
@@ -352,15 +366,15 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Signature: `setTextVerticalAlignment(integer v)`; constants `RenderText.VERTICAL_ALIGN_BASELINE`, `VERTICAL_ALIGN_MIDDLE`, `VERTICAL_ALIGN_TOP`, `VERTICAL_ALIGN_BOTTOM`
 - Returns: nothing
 - Status: VERIFIED (names)
-- Evidence: {LD}/engine/Text Rendering/setTextVerticalAlignment.md; {LD}/script/Hud/ExtendedCombineHUDExtension.md:92 and :165; {LD}/script/Debug/DebugText.md:63
-- Notes: BASELINE is what base HUD code restores.
+- Evidence: {LD}/engine/Text Rendering/setTextVerticalAlignment.md; {LD}/script/Hud/ExtendedCombineHUDExtension.md:92 and :165; {LD}/script/Debug/DebugText.md:63; {LD}/script/GUI/ButtonOverlay.md:172, {LD}/script/GUI/NavigationMarker.md:109 (MIDDLE); {LD}/script/Hud/IngameMessage.md:53 (TOP)
+- Notes: BASELINE is what base HUD code restores. `RenderAdapter.text` sets MIDDLE and renders at the vertical middle of its line box (`y + sizePx / 2` from the top), because the names are verified in base code but no source states where the glyphs sit relative to `y`: that vertical placement is PARTIAL (open items).
 
 ### getTextWidth / getTextHeight / getTextLength
 - Signature: `getTextWidth(float fontSize, string text)` returns width; `getTextHeight(float fontSize, string text)` returns `height, numLines`; `getTextLength(float fontSize, string text, integer maxNumLines)` returns numChars
 - Returns: see signature
 - Status: VERIFIED
 - Evidence: {LD}/engine/Text Rendering/getTextWidth.md, getTextHeight.md, getTextLength.md
-- Notes: Width depends on the current bold flag: set bold first (vehicleExplorer/VehicleSort.lua:625 comment).
+- Notes: Width depends on the current bold flag: set bold first (vehicleExplorer/VehicleSort.lua:625 comment). `fontSize` is a fraction of screen height (as for `renderText`); the width comes back in the same x-normalised units `renderText` takes for x, so `RenderAdapter.textWidth` multiplies it by the 1920 reference width. That the result is x-normalised is inferred from HUD code that adds it to x positions: PARTIAL (open items).
 
 ### setTextWrapWidth / setTextLineHeightScale / setTextLineBounds / setTextClipArea
 - Signature: `setTextWrapWidth(float wrapWidth, boolean? allowForcedWrap)`; `setTextLineHeightScale(float)` (constant `RenderText.DEFAULT_LINE_HEIGHT_SCALE` exists in base code); `setTextLineBounds(integer startLine, integer numLines)`; `setTextClipArea(minX, minY, maxX, maxY)` (unit area disables)
@@ -374,7 +388,7 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: n/a
 - Status: VERIFIED
 - Evidence: {LD}/script/Hud/ExtendedCombineHUDExtension.md:159-166 (bold off, baseline, left); vehicleExplorer/VehicleSort.lua:792-793
-- Notes: State is shared with all other drawing code.
+- Notes: State is shared with all other drawing code. `RenderAdapter.text` sets bold, alignment, vertical alignment and colour before each `renderText` and restores all four straight after (also when `renderText` throws), so nothing leaks into the game HUD.
 
 ### Screen metrics globals
 - Signature: `g_screenWidth`, `g_screenHeight`, `g_screenAspectRatio`, `g_referenceScreenWidth` (1920), `g_referenceScreenHeight` (1080), `g_pixelSizeX`, `g_pixelSizeY`, `g_aspectScaleX`, `g_aspectScaleY`
@@ -441,7 +455,7 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: nothing used
 - Status: UNVERIFIED
 - Evidence: autoDrive/scripts/AutoDrive.lua:606-640 (handler returns nothing); mouseSteering/src/MouseSteering.lua (no return); fs25skill pitfall 19 is doc-grade only
-- Notes: Mods show the cursor and rely on the cursor mode, not on a return value. Design assumption: clicks may still reach the game; Taca must set the cursor and freeze the camera. In-game check: click a HUD button over a vehicle with the wheel open and see whether the game also acts.
+- Notes: Mods show the cursor and rely on the cursor mode, not on a return value. Design assumption: clicks may still reach the game; Taca must set the cursor and freeze the camera. In-game check: click a HUD button over a vehicle with the wheel open and see whether the game also acts. The only evidenced way to keep an input from other code is mouseSteering's: wrap `Input.isMouseButtonPressed` so it answers false for the wheel while the mod owns it (see "isMouseButtonPressed"); that only reaches code that polls, not action bindings. `InputAdapter.mouseEvent` therefore does nothing to stop a click; an own input context (see "Input contexts") is the untested alternative (spike S5).
 
 ### Camera freeze while the cursor is shown
 - Signature: for each `camera` in `vehicle.spec_enterable.cameras`: `camera.isRotatable = false` (restore the previous value on close)
@@ -457,19 +471,26 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Evidence: autoDrive/scripts/Hud.lua:467-473 (hit tests compare posX/posY against overlay rectangles in the same units); {LD}/script/GUI/Gui.md (mouseEvent signature)
 - Notes: Hit test is a plain rectangle compare; for a ring compute distance and atan2 in aspect-corrected space (x multiplied by `g_screenAspectRatio`).
 
+### Cursor position while the cursor is hidden
+- Signature: `mouseEvent` positions while `setShowMouseCursor(false)`; `wrapMousePosition(x, y)`
+- Returns: n/a
+- Status: VERIFIED (that the position is not usable)
+- Evidence: {LD}/script/GUI/GuiTopDownCamera.md:363-371 (on showing the cursor again: "force warp to get rid of invisible position", then `wrapMousePosition(0.5, 0.5)`); {LD}/script/GUI/GuiTopDownCursor.md:146-152 (same, and resets `g_inputBinding.mousePosXLast/YLast`); autoDrive/scripts/Hud.lua:920-933 (movement as the difference of two `mouseEvent` positions, cursor shown)
+- Notes: Position differences work only while the cursor is shown. With it hidden, Taca reads movement from the look axes (control.md: Relative mouse movement).
+
 ### Mouse button numbers and wheel
 - Signature: `Input.MOUSE_BUTTON_NONE=0`, `LEFT=1`, `MIDDLE=2`, `RIGHT=3`; wheel arrives as `button` 4 (up) and 5 (down) with `isUp` true in AutoDrive
 - Returns: n/a
-- Status: PARTIAL
-- Evidence: autoDrive/scripts/Hud.lua:467-473; {LD}/script/GUI/Gui.md (button constants)
-- Notes: Constants for 4 and 5 are not defined on disk; use the literal numbers and confirm in game.
+- Status: VERIFIED (named constants); PARTIAL (4 and 5)
+- Evidence: autoDrive/scripts/Hud.lua:467-473, :1022 (`Input.MOUSE_BUTTON_LEFT`), :1033 (`Input.MOUSE_BUTTON_RIGHT`); autoDrive/scripts/Hud/HudSpeedmeter.lua:51-61 and Hud/PullDownList.lua:696-712 (`button == 4 and isUp`, `button == 5 and isUp`); courseplay/scripts/gui/hud/HudElements.lua:151, :386; {LD}/script/GUI/Gui.md (button constants)
+- Notes: Constants for 4 and 5 are not defined on disk (`Input.MOUSE_BUTTON_WHEEL_UP/DOWN` exist but their values are not shown and they are only used with `isMouseButtonPressed`); use the literal numbers on `isUp`, which gives one step per notch, and confirm in game.
 
 ### isMouseButtonPressed (polling)
-- Signature: `Input.isMouseButtonPressed(button)`
+- Signature: `Input.isMouseButtonPressed(button)`; `Input.MOUSE_BUTTON_WHEEL_UP`, `Input.MOUSE_BUTTON_WHEEL_DOWN`; `InputBinding.MOUSE_WHEEL[button]`
 - Returns: boolean
-- Status: UNVERIFIED
-- Evidence: not found in reference sources
-- Notes: Track button state yourself from `mouseEvent` isDown/isUp.
+- Status: VERIFIED (corrected 2026-11-29: was UNVERIFIED "not found")
+- Evidence: {LD}/script/GUI/SliderElement.md:562-566 (base polls the wheel); mouseSteering/src/misc/MouseSteeringInputController.lua:88-90 (wheel direction), :28-55 and :125-134 (wraps `Input.isMouseButtonPressed` to hide the wheel from other code while it sets speed, checks `InputBinding.MOUSE_WHEEL[button]`; GPL: technique only); courseplay/scripts/gui/hud/HudElements.lua:158-161
+- Notes: The wrap technique is the evidenced way to keep the wheel from zooming code that polls it (spike S11). Not used by the input adapter; `camera.setZoomEnabled` owns that question.
 
 ### Input contexts
 - Signature: `g_inputBinding:setContext(name, deleteLive, noEventSend)`; `g_inputBinding:revertContext(clearInputText)`; `g_inputBinding:getContextName()`
@@ -483,28 +504,42 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: unknown
 - Status: PARTIAL
 - Evidence: farmhand/scripts/Commands.lua:1331-1394 (reports paused; state not read back); farmhand/scripts/Commands.lua:~859-870 (update stops while paused)
-- Notes: No LUADOC definition for pause, `startSaveCurrentGame` or `tryUnpauseGame`. The mod update stops when paused, so unpause must come from `mouseEvent` or `keyEvent` (whether they fire while paused is UNVERIFIED).
+- Notes: No LUADOC definition for pause, `startSaveCurrentGame` or `tryUnpauseGame`. The mod update stops when paused, so unpause must come from `mouseEvent` or `keyEvent` (whether they fire while paused is UNVERIFIED). Taca calls it through `engine:call` and reads the result back from the pause listeners (below), not from a mission field: `mission.paused` is only printed by Farmhand's probe (farmhand/scripts/Probe.lua:64), never shown to hold a value. In-game check: `tacaRun game.pause` twice; the second toast must say it is running again.
+
+### Pause listeners
+- Signature: `g_currentMission:addPauseListeners(target, callback)`; `g_currentMission:removePauseListeners(target)`; the game calls `callback(target, isPaused)`
+- Returns: nothing
+- Status: VERIFIED
+- Evidence: {LD}/script/Player/PlayerInputComponent.md:52-62 (`mission:addPauseListeners(self, self.onGamePaused)`), :313-321 (`onGamePaused(isPaused)` as a method, so the target comes first); {LD}/script/Specializations/Enterable.md:1749 (`g_currentMission:removePauseListeners(self)`)
+- Notes: Whether the listener is called at once with the current state is not shown; Taca assumes "not paused" at start-up. In-game check: load a save, pause, log `isPaused()`.
 
 ### Time scale
-- Signature: read `g_currentMission.missionInfo.timeScale`; write `g_currentMission:setTimeScale(value)` if present; steps `{1,2,5,15,30,60,120}`
+- Signature: read `g_currentMission.missionInfo.timeScale`; write `g_currentMission:setTimeScale(value)` if present; steps `{1,2,5,15,30,60,120}`; `g_currentMission:getEffectiveTimeScale()`
+- Returns: number
+- Status: PARTIAL (read and setter); VERIFIED (`getEffectiveTimeScale`)
+- Evidence: farmhand/scripts/Commands.lua:844-845 (TIME_STEPS "matching the ones the game itself cycles through"), :847-851 (field note 22 Jul: `INCREASE_TIMESCALE` has no callback, so raising the action does nothing), :856-861 (read), :876-902 (setter, then read-back); {LD}/script/Misc/BaleManager.md:1308 and {LD}/script/Vehicles/VehicleSystem.md:2182 (`getEffectiveTimeScale`)
+- Notes: The game's own list of scales is not on disk; Farmhand's list is used, with attribution. A value off the list snaps to the nearest step. Setter existence is inferred from Farmhand use; check in game. What `getEffectiveTimeScale` returns while paused is not shown, so the port reads `missionInfo.timeScale`.
+
+### Real-time clock
+- Signature: `getTimeSec()` (seconds); `netGetTime()` (milliseconds); `g_time` (milliseconds, the frame's time)
 - Returns: number
 - Status: PARTIAL
-- Evidence: farmhand/scripts/Commands.lua:845 (TIME_STEPS)
-- Notes: Setter existence is inferred from Farmhand use; check in game.
+- Evidence: farmhand/scripts/EdgeCollectors.lua:39-53 (`getTimeSec` "answered in game, 22 Oct", used as a wall clock; `g_time` "is the frame's time and does not move inside a frame"); autoDrive/scripts/Manager/DrawingManager.lua:306-335 (`netGetTime()` differences as durations); {SK}/giants-source/GLOBALS.md:32 (`g_time` defined at main.lua:78)
+- Notes: Neither the unit nor the behaviour under pause has a definition on disk; the name and Farmhand's use say real seconds. `ports.clock.nowMs` uses `getTimeSec`, made relative to its first reading and never decreasing, and falls back to summed `update` dt (which stops in a pause) only when the function is missing. In-game check: pause for 10 s with the board open and confirm a toast still times out.
 
 ### Saving the game
 - Signature: `g_currentMission:saveSavegame()` / `FSBaseMission.saveSavegame` (hooked by mods); `startSaveCurrentGame` unknown
 - Returns: n/a
 - Status: UNVERIFIED (trigger); VERIFIED (hook point)
-- Evidence: taskList/main.lua:64 (hook); mouseSteering/src/main.lua:55-74
-- Notes: No reference calls a save. Use the hook for persistence only.
+- Evidence: taskList/main.lua:64 (hook); mouseSteering/src/main.lua:55-74; searched again 2026-11-29 (`startSaveCurrentGame`, `saveSavegame(`, `savegameController`, `isSaving`, `SAVE_GAME`): the only call sites are hook definitions; `g_savegameController` exists ({SK}/giants-source/GLOBALS.md:40) but none of its methods is on disk
+- Notes: No reference calls a save. Use the hook for persistence only. `ports.game.save()` returns `not_supported` until an in-game check names the call: print the method names of `g_savegameController` and of `g_currentMission` that contain "save".
 
 ### Restart into a savegame
 - Signature: `restartApplication(true, " -autoStartSavegameId N")` (AutoDrive) or `doRestart(true, " -autoStartSavegameId N")` (Courseplay)
 - Returns: n/a
 - Status: PARTIAL
 - Evidence: autoDrive/scripts/AutoDrive.lua:164-168; courseplay/scripts/dev/ConsoleCommands.lua:72-88
-- Notes: Two names in the wild; check which exists in the target build. `-cheats` and `-skipStartVideos` are not found on disk.
+- Notes: Two names in the wild; check which exists in the target build. `-cheats` and `-skipStartVideos` are not found on disk. `tools/dev.ps1 -Savegame N` passes `-autoStartSavegameId N` on a cold launch; that the flag works outside a restart is inferred. In-game check: run `tools/dev.ps1 -GameExe <exe> -Savegame 1` and see whether the save loads without the menu.
 
 ### In-game notifications
 - Signature: `g_currentMission:addIngameNotification(type, text)` with `FSBaseMission.INGAME_NOTIFICATION_OK/INFO/CRITICAL`; `g_currentMission:showBlinkingWarning(text, ms [, id])`; `g_currentMission.hud:addSideNotification(type, text, ms, sound)`
@@ -557,11 +592,11 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 ## E. Console and sound
 
 ### Console commands
-- Signature: `addConsoleCommand(name, description, methodName, target [, argDescription])`; `removeConsoleCommand(name)`
+- Signature: `addConsoleCommand(name, description, methodName, target [, argDescription])`; `removeConsoleCommand(name)`; the game calls `target[methodName](target, arg1, arg2, ...)`, one string per word typed, nil for a missing word
 - Returns: handler return string is printed
-- Status: VERIFIED
-- Evidence: {LD}/engine/ (addConsoleCommand); courseplay/scripts/dev/ConsoleCommands.lua
-- Notes: Arguments arrive as strings. Remove on unload to avoid duplicates.
+- Status: VERIFIED (corrected evidence 2026-11-29: the engine LUADOC has no addConsoleCommand page)
+- Evidence: {LD}/script/AI/AISystem.md:1281-1289 (base registers with a method name and `self`), :961-972 (base removes by name), :308 and :441 (handlers take positional arguments), :552-555 (handler returns a string); courseplay/scripts/dev/ConsoleCommands.lua:37-41 (register), :44-56 (remove on delete), :72-80 (`tonumber(saveGameNumber)`, so the argument is a string and may be nil); autoDrive/scripts/AutoDrive.lua:178; autoDrive/scripts/Manager/RoutesManager.lua:19
+- Notes: Remove on unload to avoid duplicates. `ports.game.registerConsole(name, help, fn)` gives each command its own target with a `run` method and joins the words with single spaces before calling `fn(argsText)`, so the original spacing and quoting are lost. In-game check: `tacaRun vehicle.speed.set kph=12` reaches the command as `vehicle.speed.set kph=12`.
 
 ### loadSample / playSample
 - Signature: `loadSample(id, filename, is3DSound)`; `playSample(id, loops, volume, offsetMs, delayMs, afterSample)`; `delete(sampleId)`
@@ -571,11 +606,11 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Notes: The third argument is is3DSound, not loop. Ship `.ogg`; no `.wav` seen in any reference.
 
 ### GuiSoundPlayer cues
-- Signature: `g_gui.guiSoundPlayer:playSample(GuiSoundPlayer.SOUND_SAMPLES.CLICK)`; names CLICK, HOVER, PAGING, BACK, YES, NO, TEXTBOX, ERROR, NOTIFICATION, NONE
+- Signature: `g_gui.guiSoundPlayer:playSample(sampleName)`, where `sampleName = GuiSoundPlayer.SOUND_SAMPLES[NAME]`; names CLICK, HOVER, PAGING, BACK, YES, NO, TEXTBOX, ERROR, NOTIFICATION, NONE
 - Returns: nothing
-- Status: VERIFIED
-- Evidence: {LD}/script/GUI/Gui.md:1201-1204; {SK}/lua-source-index/base/GuiSoundPlayer.lua
-- Notes: Free built-in cues for the wheel, no files needed.
+- Status: VERIFIED (player, `playSample`, lookup by name, CLICK/HOVER/PAGING/BACK/TEXTBOX); PARTIAL (NOTIFICATION, ERROR, YES, NO)
+- Evidence: {LD}/script/GUI/GuiSoundPlayer.md:100-135 (`playSample(sampleName)` returns for NONE, finds `self.soundSamples[sampleName]`, plays the first free sample, skips a repeat inside `SAMPLE_REPLAY_TIMEOUT`); {LD}/script/GUI/Gui.md:1203 and :1289 (`self.guiSoundPlayer = GuiSoundPlayer.new(g_soundManager)`, so `g_gui.guiSoundPlayer`); {LD}/script/GUI/ButtonElement.md:561 (`GuiSoundPlayer.SOUND_SAMPLES[sampleName]`); names CLICK, HOVER, PAGING, BACK, TEXTBOX seen in {LD}/script/GUI/TabbedMenu.md:184-186, FocusManager.md:1163, TextInputElement.md:1069; NOTIFICATION in mouseSteering/src/MouseSteering.lua:514 (`sound = GuiSoundPlayer.SOUND_SAMPLES.NOTIFICATION`); ERROR, YES, NO only in the third-party note {SK}/patterns/shop-ui.md:141-144, :357
+- Notes: Free built-in cues, no files needed. The definitions of `SOUND_SAMPLES` are not on disk (blank in the decompiled index), so `SoundAdapter` resolves the name at call time and reports `not_supported` (once in the log) if the game has no such sample. Taca maps `notice` to NOTIFICATION and `urgent` to ERROR (`SoundAdapter.CUES`). Whether the cue is audible while the game is paused or a menu is open is UNVERIFIED (open items).
 
 ---
 
@@ -607,7 +642,7 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 - Returns: n/a
 - Status: VERIFIED
 - Evidence: fsTools/src/fstools/pack.py:17-38; Steam app id 2300320 (config.py:5, cli.py:49-55)
-- Notes: Launch with `steam -applaunch 2300320`.
+- Notes: Launch with `steam -applaunch 2300320`. `tools/pack.ps1` builds `.scratch/FS25_Taca.zip` with the same exclusions and forward-slash entry names, and fails without the icon unless `-AllowMissingIcon`. `tools/dev.ps1` packs, copies to `Documents/My Games/FarmingSimulator2025/mods`, launches `-GameExe` if given, and tails `log.txt` filtered to `[Taca]`, `Error:`, `LUA call stack:`; it stops with a message when the game folder does not exist.
 
 ### TestRunner
 - Signature: `TestRunner_public.exe <zip> -g <gameDir> [--verbose]`
@@ -638,16 +673,27 @@ Many engine functions are absent from the engine LUADOC (`drawFilledRect`, `getN
 |---|---|---|
 | g_modNameToDirectory | UNVERIFIED | print the global from a mod |
 | Click capture | UNVERIFIED | click through an open wheel |
-| isMouseButtonPressed | UNVERIFIED | call it once in update |
-| Saving trigger | UNVERIFIED | test console save call |
+| Saving trigger | UNVERIFIED (`game.save` returns `not_supported`) | print the "save" methods of `g_savegameController` and `g_currentMission` |
+| Game version global | UNVERIFIED (`info().gameVersion` is nil) | print every `_G` key containing "version" |
 | Dev flags and log path | UNVERIFIED | launch with the flags |
-| White pixel texture colour, g_baseUIFilename | PARTIAL | draw and look |
+| `-autoStartSavegameId` on a cold launch | PARTIAL | `tools/dev.ps1 -GameExe <exe> -Savegame 1` |
+| getTimeSec unit and pause behaviour | PARTIAL | pause 10 s with the board open; a toast must still time out |
+| Pause listener first call; `setManualPause` read-back | PARTIAL | `tacaRun game.pause` twice and read `isPaused` in `tacaDump` |
+| Iterating `g_modIsLoaded` | PARTIAL | `tacaDump` mod list equals the mods screen |
+| White pixel texture colour, g_baseUIFilename | PARTIAL (unused by Taca) | draw and look |
+| drawFilledRect alpha | PARTIAL | draw a 50% black rect over the scene (`tacaOverlay`), check it blends |
+| Text vertical placement | PARTIAL | draw "Hxg" at y = 100 px with a rect behind it, check the glyphs sit in the middle of the box |
+| getTextWidth units | PARTIAL | draw a rect of `render.textWidth(30, "Hello")` px behind "Hello", check it fits exactly |
+| Failed createImageOverlay returns 0 | PARTIAL | draw an icon id with no file, check the warn line and the outlined square |
+| Icon file format (`.dds`, size) | PARTIAL | draw every icon, check none is blank |
+| GuiSoundPlayer NOTIFICATION / ERROR names, audible while paused | PARTIAL | `tacaCheck` plays both cues, listen, once running and once paused |
+| draw() while paused or over menus (spike S5, drawing side) | PARTIAL | log each frame from a custom overlay drawn with `drawFilledRect`, with the game paused and with a menu open |
 | setShowMouseCursor second arg | PARTIAL | try both forms |
 | Wheel buttons 4 and 5 | PARTIAL | log button values |
 | Pause and time scale setters | PARTIAL | call from console |
 | draw/mouseEvent while paused or in menus | PARTIAL | log from each |
 | On-foot camera freeze | PARTIAL | open wheel on foot |
 | Settings layout field name | PARTIAL | print frame fields |
-| drawFilledRect, drawLine2D | PARTIAL | draw one of each |
+| drawLine2D | PARTIAL (unused by Taca) | draw one |
 | Restart function name | PARTIAL | check which global exists |
 | Own input context | PARTIAL | setContext in a test mod |

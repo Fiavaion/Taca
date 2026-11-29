@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<l10n>
+    <texts>
+        <text name="input_TACA_LOOK" text="Taca: look around"/>
+        <text name="input_TACA_WHEEL" text="Taca: Action Wheel"/>
+        <text name="input_TACA_TOOL" text="Taca: tool mode"/>
+        <text name="input_TACA_BOARD" text="Taca: Farm Board"/>
+        <text name="input_TACA_STOP" text="Taca: stop"/>
+        <text name="input_TACA_FASTER" text="Taca: faster"/>
+        <text name="input_TACA_SLOWER" text="Taca: slower"/>
+    </texts>
+</l10n>

@@ -87,6 +87,10 @@ Taca.Strings.add("en", {
         label = "Field {field}: harvest",
         speak = "Field {field} is ready to harvest.",
     },
+    ["field.mow"] = {
+        label = "Field {field}: cut grass",
+        speak = "Field {field} has grass to cut.",
+    },
     ["field.plough"] = { label = "Field {field}: plough", speak = "Field {field} needs ploughing." },
     ["field.cultivate"] = {
         label = "Field {field}: cultivate",

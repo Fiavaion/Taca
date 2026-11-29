@@ -14,9 +14,13 @@ function Sequencer.new(registry)
     self.listeners = {}
     self.current = nil
 
-    -- CTL-3: Stop always wins. A Stop from the sequence itself is just one of its steps.
+    -- CTL-3: Stop always wins. Once Stop has run, the player has asked for everything to
+    -- stop, whether or not the brake itself worked; only a press the registry turned away
+    -- (not in a vehicle, a filtered repeat) leaves the sequence alone. A Stop from the
+    -- sequence itself is just one of its steps.
     registry:onResult(function(result)
-        if result.id == "vehicle.stop" and result.ok and result.source ~= "sequence" then
+        local ran = result.ok or (result.reason ~= "wrong_context" and result.reason ~= "too_soon")
+        if result.id == "vehicle.stop" and ran and result.source ~= "sequence" then
             self:cancel()
         end
     end)

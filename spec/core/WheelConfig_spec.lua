@@ -165,7 +165,7 @@ describe("WheelConfig", function()
             }) do
                 assert.is_true(set[id], id)
             end
-            assert.equals(19, #C.commandIds())
+            assert.equals(18, #C.commandIds())
         end)
 
         it("has a label and speak string for every id", function()

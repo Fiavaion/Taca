@@ -1,6 +1,9 @@
 -- The one list of source files, in load order. `main.lua` loads it in the game and
 -- `spec/support/load.lua` loads it in tests, so a file missing here fails a spec.
 
+-- The modDesc.xml descVersion this code was written against (a spec keeps the two equal).
+Taca.DESC_VERSION = 114
+
 Taca.MANIFEST_ORDER = { "core", "commands", "control", "ui", "diag", "bridge", "app", "engine" }
 
 Taca.MANIFEST = {
@@ -23,11 +26,13 @@ Taca.MANIFEST = {
         "src/core/Theme.lua",
         "src/core/WheelLayout.lua",
         "src/core/WheelConfig.lua",
+        "src/core/ActionsConfig.lua",
         "src/core/Toasts.lua",
         "src/core/strings/EnUi.lua",
         "src/core/AttentionModel.lua",
         "src/core/JobsModel.lua",
         "src/core/FieldAdvice.lua",
+        "src/core/FieldClassifier.lua",
         "src/core/FieldScanner.lua",
         "src/core/BoardModel.lua",
         "src/core/strings/EnBoard.lua",
@@ -45,6 +50,7 @@ Taca.MANIFEST = {
         "src/core/strings/EnSequences.lua",
         "src/core/strings/EnHud.lua",
         "src/core/strings/EnViews.lua",
+        "src/core/strings/EnDiag.lua",
     },
     commands = {
         "src/commands/StateBuilder.lua",
@@ -59,10 +65,15 @@ Taca.MANIFEST = {
         "src/commands/WorkSequences.lua",
         "src/commands/Commands.lua",
     },
-    control = {},
+    control = {
+        "src/control/DriveLoop.lua",
+        "src/control/FootLoop.lua",
+        "src/control/InputRouter.lua",
+    },
     ui = {
         "src/ui/Draw.lua",
         "src/ui/Overlays.lua",
+        "src/ui/ViewKit.lua",
         "src/ui/ModeIndicator.lua",
         "src/ui/ActionWheel.lua",
         "src/ui/ToastView.lua",
@@ -72,9 +83,35 @@ Taca.MANIFEST = {
         "src/ui/TagEditor.lua",
         "src/ui/ResumeCard.lua",
         "src/ui/SettingsView.lua",
+        "src/ui/ActionsView.lua",
     },
-    diag = {},
+    diag = {
+        "src/diag/InGameCheck.lua",
+        "src/diag/DebugOverlay.lua",
+        "src/diag/ConsoleCommands.lua",
+    },
     bridge = {},
-    app = {},
-    engine = {},
+    app = {
+        "src/app/Settings.lua",
+        "src/app/App.lua",
+    },
+    engine = {
+        "src/engine/Engine.lua",
+        "src/engine/GameAdapter.lua",
+        "src/engine/InputAdapter.lua",
+        "src/engine/RenderAdapter.lua",
+        "src/engine/SoundAdapter.lua",
+        "src/engine/StorageAdapter.lua",
+        "src/engine/VehicleAdapter.lua",
+        "src/engine/CameraAdapter.lua",
+        "src/engine/AssistAdapter.lua",
+        "src/engine/PlayerAdapter.lua",
+        "src/engine/ToolAdapter.lua",
+        "src/engine/FleetAdapter.lua",
+        "src/engine/AiAdapter.lua",
+        "src/engine/FieldsAdapter.lua",
+        "src/engine/AnimalsAdapter.lua",
+        "src/engine/EnginePorts.lua",
+        "src/engine/Mod.lua",
+    },
 }

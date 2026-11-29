@@ -46,14 +46,14 @@ local function callView(view, method, ...)
     return nil
 end
 
-function Overlays:leaveCurrent()
+function Overlays:leaveCurrent(keepCursor)
     local view = self:view()
     if view == nil then
         return
     end
     local ports = self.services.ports
     callView(view, "onClose")
-    if view.usesCursor then
+    if view.usesCursor and not keepCursor then
         ports.input.setCursor(false)
     end
     -- BRD-7: only undo a pause this controller made, never one the player made.
@@ -98,6 +98,16 @@ function Overlays:close()
     self:leaveCurrent()
     self.services.modes:closeOverlay()
     return true
+end
+
+-- The game's own menu has opened on top. The open overlay closes, but the cursor is the
+-- menu's now and is left showing; the game hides it again when the menu closes.
+function Overlays:yieldToMenu()
+    if self.name == nil then
+        return
+    end
+    self:leaveCurrent(true)
+    self.services.modes:closeOverlay()
 end
 
 function Overlays:toggle(name, params, state)

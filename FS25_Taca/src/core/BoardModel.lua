@@ -1,5 +1,7 @@
 -- The three columns of the Farm Board (BRD-1..5). Turns the other models' sorted lists into
 -- cards: an icon, a string id, and one big button. It never reorders what it is given (D11).
+-- A column shows at most PAGE_SIZE cards; a view with room for fewer (a large UI scale) asks
+-- for a smaller `pageSize` and the rest are reached with "More".
 
 local BoardModel = {}
 
@@ -93,7 +95,9 @@ local function suitableVehicle(vehicles, favourites, action)
     return best
 end
 
-local function nextCard(advice, vehicles, favourites)
+-- A card with no suitable parked vehicle offers the field on the map when the game can show
+-- it, and otherwise has no button: it still says what the field needs.
+local function nextCard(advice, vehicles, favourites, canShowField)
     local args = Taca.Util.copy(advice.args)
     local card = {
         key = "field:" .. tostring(advice.fieldId),
@@ -106,7 +110,7 @@ local function nextCard(advice, vehicles, favourites)
     if vehicle ~= nil then
         args.vehicle = Taca.Util.shortName(vehicle.name, 2)
         card.primary = button("board.goto", "fleet.enter", { id = vehicle.id })
-    else
+    elseif canShowField then
         card.primary = button("cmd.field.show", "field.show", { fieldId = advice.fieldId })
     end
     return card
@@ -117,12 +121,19 @@ local function pageOf(requested, pageCount)
     return Taca.Util.clamp(page, 1, pageCount)
 end
 
-local function column(definition, cards, requestedPage)
-    local pageCount = math.max(1, math.ceil(#cards / BoardModel.PAGE_SIZE))
+local function pageSizeOf(requested)
+    if type(requested) ~= "number" then
+        return BoardModel.PAGE_SIZE
+    end
+    return Taca.Util.clamp(math.floor(requested), 1, BoardModel.PAGE_SIZE)
+end
+
+local function column(definition, cards, requestedPage, pageSize)
+    local pageCount = math.max(1, math.ceil(#cards / pageSize))
     local page = pageOf(requestedPage, pageCount)
     local shown = {}
-    local first = (page - 1) * BoardModel.PAGE_SIZE
-    for index = 1, BoardModel.PAGE_SIZE do
+    local first = (page - 1) * pageSize
+    for index = 1, pageSize do
         shown[index] = cards[first + index]
     end
     return {
@@ -140,6 +151,7 @@ function BoardModel.build(input)
     local pages = input.pages or {}
     local favourites = input.favourites or {}
     local vehicles = input.vehicles or {}
+    local pageSize = pageSizeOf(input.pageSize)
 
     local attention = {}
     for index, item in ipairs(input.attention or {}) do
@@ -154,15 +166,16 @@ function BoardModel.build(input)
     local upcoming = {}
     for _, advice in ipairs(input.advice or {}) do
         if advice.action ~= "wait" then
-            upcoming[#upcoming + 1] = nextCard(advice, vehicles, favourites)
+            upcoming[#upcoming + 1] =
+                nextCard(advice, vehicles, favourites, input.canShowField == true)
         end
     end
 
     return {
         columns = {
-            column(COLUMNS[1], attention, pages.attention),
-            column(COLUMNS[2], jobs, pages.jobs),
-            column(COLUMNS[3], upcoming, pages.next),
+            column(COLUMNS[1], attention, pages.attention, pageSize),
+            column(COLUMNS[2], jobs, pages.jobs, pageSize),
+            column(COLUMNS[3], upcoming, pages.next, pageSize),
         },
     }
 end

@@ -79,7 +79,7 @@ describe("ResumeModel", function()
             { stringId = "resume.go", command = "fleet.enter", args = { id = "v1" } },
             model.primary
         )
-        assert.same({ stringId = "ui.close", command = "overlay.close" }, model.secondary)
+        assert.is_nil(model.secondary)
     end)
 
     it("uses the card's name when no display name is given", function()

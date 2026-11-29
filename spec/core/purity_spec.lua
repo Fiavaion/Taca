@@ -84,4 +84,24 @@ describe("core purity", function()
             end
         end
     end)
+
+    -- D6 for the layers above core: they run inside functions the load-time check never
+    -- enters, so their text is searched for the game's `g_` globals instead.
+    it("names no game global in any file outside src/engine", function()
+        Load.fresh()
+        local checked = 0
+        for _, group in ipairs(Taca.MANIFEST_ORDER) do
+            if group ~= "engine" then
+                for _, file in ipairs(Taca.MANIFEST[group]) do
+                    local handle = assert(io.open(Load.ROOT .. file, "r"))
+                    local code = handle:read("*a"):gsub("%-%-[^\n]*", "")
+                    handle:close()
+                    local found = code:match("%f[%w_]g_%a[%w_]*")
+                    assert.is_nil(found, file .. " names " .. tostring(found))
+                    checked = checked + 1
+                end
+            end
+        end
+        assert.is_true(checked > 40)
+    end)
 end)
