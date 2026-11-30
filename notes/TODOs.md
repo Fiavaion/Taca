@@ -10,9 +10,6 @@ Single source of truth for tasks. Milestone detail and acceptance criteria live 
   project running". Note the game's build (Steam / GIANTS / Microsoft Store) and install path
   in `CLAUDE.local.md` there.
 - Confirm or change the 25 decisions in `docs/spikes/README.md`.
-- Settle the GitHub account's Actions billing so the CI workflow can run (TD-002): GitHub
-  starts no job, with "recent account payments have failed or your spending limit needs to be
-  increased".
 - Answer the remaining open questions in `docs/PRD.md` §11 (input device and hand, other mods
   in the saves, shared GPU, third-party FS25 skill, pause on board open).
 - Have a fluent speaker read the Irish strings (`FS25_Taca/src/core/strings/Ga*.lua`).
@@ -43,6 +40,8 @@ The order, the set-up and what the test save needs are in `docs/FIRST-SESSION.md
 ## Ready for Review
 
 ## Done (recent, rolling)
+- 2026-11-30 Repository made public by the owner; D17 pass done (TD-001); CI green for the
+  first time (TD-002).
 - 2026-11-29 Ready for the game PC: CI workflow replaced, `tools\setup.ps1`, `reference.ps1`,
   `log.ps1`, `dev.ps1 -Launch`, `docs/FIRST-SESSION.md`, `000_start.md`.
 - 2026-11-29 M6 built: voice commands, Irish strings, FS22 backport note, root README.

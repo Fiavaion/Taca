@@ -12,7 +12,8 @@ admin rights and the decisions in §9. Then read `CLAUDE.md` and `notes/CURRENT_
   where that starts.
 - Last gate: `tools\check.ps1` in Windows PowerShell 5.1, with a toolchain built from nothing
   by `tools\setup.ps1`, on the tree this file was committed with: busted 2382 pass / 0 fail /
-  0 pending; StyLua clean; Luau 114 files, 0 failed; pytest 191 passed.
+  0 pending; StyLua clean; Luau 114 files, 0 failed; pytest 191 passed. CI gave the same
+  counts on a clean runner (190 passed, 1 skipped there: no microphone).
 
 ## 2. Toolchain
 
@@ -81,9 +82,8 @@ Most are in `CLAUDE.md`. These are easy to miss on this PC in particular:
 - **The repository is public.** Every tracked file and commit message is published: read
   rule 11 in `CLAUDE.md` before each commit. Pushing `main` is the agreed way of working;
   never force-push.
-- **A red CI run is not yet a code failure.** GitHub refuses to start jobs for this account
-  until its Actions billing is settled (TD-002). Read the run's annotation before believing
-  the X.
+- **CI runs on every push to `main`** and first passed on 2026-11-30. A red run is a real
+  failure: read it with `gh run view --log-failed` before the next change.
 - **Pace:** one fix, one commit; targeted specs while fixing; the whole gate once per phase;
   one independent review per phase; stop and report at the end of each phase.
 
@@ -104,5 +104,5 @@ suspect (spike S1).
 ## 9. Open decisions for the user
 
 Listed under "Owner" in `notes/TODOs.md`: the 25 decisions in `docs/spikes/README.md`, the
-open questions in `docs/PRD.md` §11, the account's Actions billing (TD-002), a fluent
+open questions in `docs/PRD.md` §11, whether to rewrite the git history (TD-001), a fluent
 reader for the Irish strings, the GIANTS TestRunner.
