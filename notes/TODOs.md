@@ -16,6 +16,8 @@ Single source of truth for tasks. Milestone detail and acceptance criteria live 
 - Run the GIANTS TestRunner on `.scratch\FS25_Taca.zip` (needs a GDN account).
 - Decide whether to rewrite the git history: the repository is public since 2026-11-30 and
   commits before the D17 pass still hold the wording it removed (TD-001, resolved).
+- Say whether "personalised speech model" (`docs/PRD.md` §1, `companion/README.md`) may stay
+  in a public repository; the D17 pass kept it because the companion's design depends on it.
 
 ### In the game, in this order (each needs a person at the game)
 The order, the set-up and what the test save needs are in `docs/FIRST-SESSION.md`.

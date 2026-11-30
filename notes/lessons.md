@@ -72,3 +72,10 @@ Entry format:
 **Fix:** The test's read treats that error as "not yet" and tries again.
 **Prevention:** Any reader of a file that is replaced by rename retries; the mod and the companion already do (PROTOCOL.md §3, §4).
 **Location:** companion/tests/test_fsutil_session.py · **Impact:** low
+
+#### LESSON-PROC-002: A "before going public" check that lives only in a debt log does not stop the repository going public
+**Problem:** The repository was made public while `docs/PRD.md` and `docs/RESEARCH.md` still held personal details, and the notes held a private detail about the account. The check that should have come first (TD-001) was a line in a list.
+**Root cause:** Visibility is changed on GitHub by a person, outside any session, so nothing reads the debt log at that moment. The debt was also allowed to wait "while the repo is private", though the profile said tracked files are written as if public.
+**Fix:** The check was done the same day and rule 11 in `CLAUDE.md` now says the repository is public and what else counts as a personal detail. The old wording is still in the history.
+**Prevention:** Do a publication check when the text is written, not before a later event. In a repository that may open, nothing private goes into a tracked file or a commit message, and no debt item may read "fine while private".
+**Location:** TECHNICAL_DEBT.md TD-001, CLAUDE.md rule 11 · **Impact:** high
