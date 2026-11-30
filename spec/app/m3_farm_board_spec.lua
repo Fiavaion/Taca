@@ -945,7 +945,7 @@ describe("M3 acceptance", function()
                         field(7, { stage = "ready", crop = "Wheat", ground = "stubble" })
                     end,
                 })
-                -- load: a card says where he left off
+                -- load: a card says where the player left off
                 ctx:frames(10)
                 assert.equals("resume", ctx:overlay())
                 assert.is_true(ctx:hasText("Welcome back"))
@@ -972,7 +972,7 @@ describe("M3 acceptance", function()
                 assert.is_true(ctx:hasText("Fendt 942: needs refill"))
                 assert.is_true(ctx:hasText("Field 7: harvest"))
 
-                -- he clicks the seeder's card and is put in its cab
+                -- the player clicks the seeder's card and is put in its cab
                 ctx:click("Go there")
                 assert.equals("t1", world.current)
                 assert.is_nil(ctx:overlay())

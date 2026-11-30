@@ -3,7 +3,7 @@
 The clips folder takes the sample half of the speech project's dataset bundle, manifest
 version 4: audio/<id>.wav plus one SampleEntry per line in manifest.jsonl, with the same
 fields and value sets. The bundle's bundle.json header is not written: its speaker profile
-holds health and age details, which this program never records. The person importing the
+holds personal details, which this program never records. The person importing the
 clips adds that header in the speech project. Nothing here leaves this PC.
 """
 

@@ -20,21 +20,21 @@ Rule for Claude Code: never invent an engine function. Look it up in this order 
 
 ## 1. Who this is for and what the problem is
 
-The primary user is one specific player: a teenager who plays Farming Simulator 22 and 25 on a Windows PC with keyboard and mouse. The product owner is his father. Personal and medical background is deliberately left out of this file so it can live in a public repository; only the functional constraints that drive the design are recorded.
+The primary user is one specific player, who plays Farming Simulator 22 and 25 on a Windows PC with keyboard and mouse. Personal and medical background is deliberately left out of this file so it can live in a public repository; only the functional constraints that drive the design are recorded.
 
 Stated constraints:
 
-1. **Two hands at once is the core barrier.** WASD with one hand plus mouse-look with the other is hard; he has to lean and prop himself to do it. Any design where one hand does continuous work while the other also has to hold something fails him.
+1. **Two hands at once is the core barrier.** WASD with one hand plus mouse-look with the other is hard to keep up. Any design where one hand does continuous work while the other also has to hold something fails this player.
 2. **Fine motor control is limited.** Treat double-clicks, timed presses, drags, small targets and key chords as unavailable.
 3. **Reading is slow and typing is slower.** Text-heavy UI and anything needing keyboard entry is a barrier.
-4. **Keeping track is tiring.** He wants his farms and AI workers kept organised and easy to reach, with low cognitive load.
-5. He prefers FS22 but will use FS25 if it gives more.
+4. **Keeping track is tiring.** The player wants farms and AI workers kept organised and easy to reach, with low cognitive load.
+5. The player prefers FS22 but will use FS25 if it gives more.
 
 Not yet known (asked, unanswered; see `PRD.md` §11):
 
 - Whether the mouse itself is comfortable over a long session, or a trackball or joystick would suit better.
 - Which hand is the stronger one.
-- Whether the game and his speech-recognition hub share one GPU.
+- Whether the game and the speech-recognition hub share one GPU.
 
 Speech (TTS and STT) is wanted but explicitly second priority: "the speech is not necessarily as important at this stage than the actual mod itself."
 
@@ -320,23 +320,23 @@ VDTelemetry uses files in both directions with one file per subject, each on its
 
 No sockets, no microphone access and no speech synthesis were found in the sandbox (§3.3, §3.15). Speech therefore runs in a companion program connected through §6.
 
-### 7.2 Speech-to-text: the existing Prosodya hub
+### 7.2 Speech-to-text: the existing local speech hub
 
-From the private `Fiavaion/Prosodya` repo (last commit 2026-07-04) [SRC]:
+From the owner's separate speech project, which is private [SRC]:
 
 - A local hub serves an **OpenAI-compatible** `POST /v1/audio/transcriptions` on `127.0.0.1:8231`, backed by faster-whisper / CTranslate2 (`stt-daemon/README.md`).
-- Deployed speaker model v1: Whisper large-v3 with a LoRA, 247 clips. Test WER 0.078 against a 0.153 generic baseline, on 49 held-out clips, 35 of them perfect (`notes/CURRENT_STATUS.md`). Forty-nine clips is a small sample, so small version-to-version differences are noise.
-- It runs on the player's RTX 5060 Ti with float16 on GPU by default. If the game uses the same card, VRAM and frame rate need checking. [OPEN]
+- The hub serves a speech model adapted to one speaker. Its test set is small, so small version-to-version differences are noise.
+- It runs on the GPU by default, with float16. If the game uses the same card, VRAM and frame rate need checking. [OPEN]
 - The hub does not pass through a prompt or hotword parameter. [SRC grep of `stt-daemon/`]
-- The recorder's targeted sets are a hardcoded `TARGETED` array in `web/src/lib/recording/protocol.ts`; the console exports `prosodya.targeted.v1` JSON that the recorder cannot yet import.
+- The recorder's targeted sets are a hardcoded `TARGETED` array in `web/src/lib/recording/protocol.ts`; the console exports a targeted-set JSON format that the recorder cannot yet import.
 - The accept-if-better gate scores a frozen holdout drawn from v1's general sentences (ADR-0009). New farming clips all land in training, so command-accuracy gains will not show on that gate.
 - A capture → correct → refine loop exists and takes `source: "corrected"` bundles (ADR-0010).
 
-A 180-prompt farming script was produced on 2026-11-28 in `prosodya.targeted.v1` JSON (six sets of 30). Sets 1–3 double as a first draft of the voice-command vocabulary.
+A 180-prompt farming script was produced on 2026-11-28 in that targeted-set JSON format (six sets of 30). Sets 1–3 double as a first draft of the voice-command vocabulary.
 
 ### 7.3 Getting command accuracy above raw WER
 
-Ranked by expected value, none needing retraining: accept only valid commands by matching the top hypotheses against the command list; narrow candidates with game state; rename commands that his confusion matrix shows colliding; show the top two options as icons when confidence is low; never run a consequential action on a low-confidence match. Whisper-family decoders can also be grammar-constrained (whisper.cpp GBNF with a penalty on non-grammar tokens), with a reported bug where shared prefixes cut recognition short. [WEB]
+Ranked by expected value, none needing retraining: accept only valid commands by matching the top hypotheses against the command list; narrow candidates with game state; rename commands that the speaker's confusion matrix shows colliding; show the top two options as icons when confidence is low; never run a consequential action on a low-confidence match. Whisper-family decoders can also be grammar-constrained (whisper.cpp GBNF with a penalty on non-grammar tokens), with a reported bug where shared prefixes cut recognition short. [WEB]
 
 ### 7.4 Text-to-speech
 
@@ -388,7 +388,7 @@ Reference repositories (cloned 2026-11-28; last-commit date in brackets):
 - Courseplay — https://github.com/Courseplay/Courseplay_FS25 (2026-11-21)
 - fs25-modding-skill — https://github.com/TheCodingDad-TisonK/fs25-claude-skill (2026-08-10)
 - fs25-skills — https://github.com/paint-a-farm/fs25-skills (2026-02-26)
-- Prosodya (private) — https://github.com/Fiavaion/Prosodya (2026-07-04)
+- The owner's speech project (a private repository)
 
 Official:
 

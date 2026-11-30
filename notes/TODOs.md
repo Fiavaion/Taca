@@ -17,7 +17,8 @@ Single source of truth for tasks. Milestone detail and acceptance criteria live 
   in the saves, shared GPU, third-party FS25 skill, pause on board open).
 - Have a fluent speaker read the Irish strings (`FS25_Taca/src/core/strings/Ga*.lua`).
 - Run the GIANTS TestRunner on `.scratch\FS25_Taca.zip` (needs a GDN account).
-- Before the repository goes public: the D17 pass over `docs/RESEARCH.md` (TD-001).
+- Decide whether to rewrite the git history: the repository is public since 2026-11-30 and
+  commits before the D17 pass still hold the wording it removed (TD-001, resolved).
 
 ### In the game, in this order (each needs a person at the game)
 The order, the set-up and what the test save needs are in `docs/FIRST-SESSION.md`.

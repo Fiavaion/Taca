@@ -6,7 +6,7 @@ admin rights and the decisions in §9. Then read `CLAUDE.md` and `notes/CURRENT_
 
 ## 1. Where things stand (2026-11-29)
 
-- One branch, `main`, pushed to `origin` (a private repository). The commit that added this
+- One branch, `main`, pushed to `origin` (a public repository). The commit that added this
   file and everything before it is on the remote. Nothing is paused mid-task.
 - Milestones M0 to M6 are **built, none accepted**: nothing has run in the game. This PC is
   where that starts.
@@ -78,8 +78,9 @@ Most are in `CLAUDE.md`. These are easy to miss on this PC in particular:
 - **No personal details**, which includes whose PC this is. Write "the game PC".
 - **A failed check stops the work** (rule 6): write the result into the spike's file, name
   the fallback, wait.
-- **The repository stays private** until TD-001 is done. Pushing `main` to it is the agreed
-  way of working; never force-push.
+- **The repository is public.** Every tracked file and commit message is published: read
+  rule 11 in `CLAUDE.md` before each commit. Pushing `main` is the agreed way of working;
+  never force-push.
 - **A red CI run is not yet a code failure.** GitHub refuses to start jobs for this account
   until its Actions billing is settled (TD-002). Read the run's annotation before believing
   the X.

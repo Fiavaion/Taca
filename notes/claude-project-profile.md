@@ -32,5 +32,5 @@ harness, CI and ADRs start in M0.
 
 ## Still open (PRD §11)
 
-Input device and stronger hand; game build; other mods in his saves; shared GPU; third-party
+Input device and stronger hand; game build; other mods in the player's saves; shared GPU; third-party
 FS25 Claude skill; pause on board open.

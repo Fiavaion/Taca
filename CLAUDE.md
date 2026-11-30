@@ -6,7 +6,7 @@ user says you're wrong, re-read this file before arguing. If genuinely unsure, a
 guess, never assume. A design decision changes in `docs/PRD.md` first, then in code.
 
 # Success Metric
-- **The M3 primary scenario, seen working in the game with one hand:** from a cold load of his
+- **The M3 primary scenario, seen working in the game with one hand:** from a cold load of the
   save, the primary user opens the Farm Board with one click, sees what needs doing, clicks a
   card to be put in the right vehicle, and does the field job (drive, look, "Start work")
   without ever using both hands at once and without typing.
@@ -55,7 +55,9 @@ guess, never assume. A design decision changes in `docs/PRD.md` first, then in c
 10. **Safe by scope, local only.** No command spends money, sells, deletes or resets. No
     network code, no telemetry.
 11. **No personal details.** Never put the player's name, age or medical details in code,
-    comments, commits, notes or docs. Describe functional constraints only.
+    comments, commits, notes or docs. Describe functional constraints only. The repository
+    is public: every tracked file and commit message is published. Family relationships,
+    the PC's hardware and the speech project's name and figures are personal details too.
 12. All user-facing text comes from the string table; every UI string has a `speak` variant.
 
 # Build & Test

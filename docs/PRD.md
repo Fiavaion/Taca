@@ -44,16 +44,16 @@ Speech is a later layer on the same foundation: a companion program that reads t
 
 ## 3. Users and primary scenario
 
-**Primary user.** One teenage player on a Windows PC with keyboard and mouse (R§1). Design constraints that follow:
+**Primary user.** One player on a Windows PC with keyboard and mouse (R§1). Design constraints that follow:
 
 - Only one hand can be relied on for continuous input at a time.
 - Double-clicks, timed presses, drags, small targets and key chords are treated as unavailable.
 - Reading is slow; typing is slower.
 - Tracking many vehicles, fields and workers is tiring.
 
-**Product owner.** His father: developer, former assistive-technology technician, drives the build with Claude Code and runs the in-game checks.
+**Product owner.** Drives the build with Claude Code and runs the in-game checks.
 
-**Primary scenario.** He loads his save. A card says where he left off. He opens the Farm Board with one click: a worker has stopped because the seeder is empty, and field 7 is ready to harvest. He clicks the combine's card and is put in its cab. He rolls the mouse wheel to set speed, steers with the mouse, clicks once to look around and once to go back to driving. At the field he opens the Action Wheel and picks "Start work": the header unfolds and lowers, threshing starts, cruise is set, steering assist engages. His other hand has rested the whole time.
+**Primary scenario.** The player loads their save. A card says where they left off. They open the Farm Board with one click: a worker has stopped because the seeder is empty, and field 7 is ready to harvest. They click the combine's card and are put in its cab. They roll the mouse wheel to set speed, steer with the mouse, click once to look around and once to go back to driving. At the field they open the Action Wheel and pick "Start work": the header unfolds and lowers, threshing starts, cruise is set, steering assist engages. The other hand has rested the whole time.
 
 ---
 
@@ -414,12 +414,12 @@ Each milestone needs all four: CI green; self-test block clean in `log.txt`; the
 
 1. **Name.** Resolved 2026-11-28: Taca, mod id `FS25_Taca`.
 2. **Input device.** Is the mouse comfortable for long sessions, and which hand uses it? Would a trackball, a joystick or a mouse with a thumb-button grid suit better? This sets the default bindings.
-3. **Licence and repository.** Resolved 2026-11-28: MIT; a private repository under the company account first, made public only after a check against D17.
+3. **Licence and repository.** Resolved 2026-11-28: MIT; a private repository under the company account first, made public only after a check against D17. The owner made it public on 2026-11-30; the check was done that day, after the fact (`TECHNICAL_DEBT.md`, TD-001).
 4. **Game build.** Steam, GIANTS or Microsoft Store? This decides whether readable game Lua is on disk (S1). As of 2026-11-28 the game is not yet installed on the dev PC; it will be installed there before M0's spikes.
-5. **Other mods in his saves.** Does he use Courseplay, AutoDrive, Mouse Steering or Vehicle Control Addon today?
+5. **Other mods in the player's saves.** Does the player use Courseplay, AutoDrive, Mouse Steering or Vehicle Control Addon today?
 6. **GPU.** Does the game run on the same card as the speech hub?
 7. **Third-party Claude skills.** Install the FS25 modding skill after review, or work from `RESEARCH.md` and local sources only (R§4)?
-8. **Pause on board open.** Acceptable as the default, or does he prefer the game to keep running?
+8. **Pause on board open.** Acceptable as the default, or does the player prefer the game to keep running?
 
 Defaults if unanswered: mouse in the stronger hand with middle click for the wheel and right click for Look (both subject to S2 and S11); assume no readable game source; assume no other control mods; assume a shared GPU; no third-party skill; pause on.
 
