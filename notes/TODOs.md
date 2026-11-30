@@ -29,8 +29,6 @@ The order, the set-up and what the test save needs are in `docs/FIRST-SESSION.md
   running game; the items under "M6: what still needs a person" in `docs/spikes/README.md`.
 
 ### After the first in-game results
-- Once CI has run green: move TD-002 to "Resolved" with the run as evidence, and fix
-  whatever differs on the runner (its compiler and its sound devices have not been met).
 - Fix what the spikes find, one spike at a time, with the PRD fallback where a spike fails.
 - Tune from real use: steering sensitivity, the matcher's thresholds, the loudness that
   counts as speech, what is spoken and what is not.
