@@ -15,7 +15,10 @@ Single source of truth for tasks. Milestone detail and acceptance criteria live 
 - Have a fluent speaker read the Irish strings (`FS25_Taca/src/core/strings/Ga*.lua`).
 - Run the GIANTS TestRunner on `.scratch\FS25_Taca.zip` (needs a GDN account).
 - Decide whether to rewrite the git history: the repository is public since 2026-11-30 and
-  commits before the D17 pass still hold the wording it removed (TD-001, resolved).
+  commits before the D17 pass still hold the wording it removed (TD-001, resolved). Commit
+  `d4c598d` also carries a personal email address as its author. To stop that happening
+  again from any clone, switch on "Keep my email addresses private" and "Block command line
+  pushes that expose my email" in the GitHub account's email settings.
 - Say whether "personalised speech model" (`docs/PRD.md` §1, `companion/README.md`) may stay
   in a public repository; the D17 pass kept it because the companion's design depends on it.
 

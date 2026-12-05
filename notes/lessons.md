@@ -79,3 +79,10 @@ Entry format:
 **Fix:** The check was done the same day and rule 11 in `CLAUDE.md` now says the repository is public and what else counts as a personal detail. The old wording is still in the history.
 **Prevention:** Do a publication check when the text is written, not before a later event. In a repository that may open, nothing private goes into a tracked file or a commit message, and no debt item may read "fine while private".
 **Location:** TECHNICAL_DEBT.md TD-001, CLAUDE.md rule 11 · **Impact:** high
+
+#### LESSON-PROC-003: The no-reply commit address is set per clone, so another clone published a personal address
+**Problem:** Commit `d4c598d`, made in another clone during a sweep of several repositories, carries a personal email address as its author in a public repository.
+**Root cause:** The no-reply address lives in this clone's local git config, which a clone does not copy. The other clone used whatever identity it had.
+**Fix:** None yet: removing the address means rewriting history, which is the owner's decision (`notes/TODOs.md`).
+**Prevention:** Set the identity in every new clone before the first commit (`000_start.md` §4), and have GitHub refuse the push: "Keep my email addresses private" with "Block command line pushes that expose my email" in the account's email settings.
+**Location:** commit d4c598d, 000_start.md §4 · **Impact:** med
